@@ -2,11 +2,9 @@ package web
 
 import (
 	"errors"
-	"html/template"
 	"io"
 	"log"
 	"net/http"
-	"os"
 	"path/filepath"
 	"strings"
 
@@ -96,36 +94,9 @@ func DownloadNewDocumentHandler(w http.ResponseWriter, r *http.Request, a *auth.
 
 	downloadFilename := storage.SanitizeFilename(title) + ".md"
 
-	f, err := os.CreateTemp("", "download-*.md")
+	content, err := storage.MarkdownBody(title, subtitle, body)
 	if err != nil {
-		HandleError(w, r, apperrors.InternalServerError(err), "DownloadNewDocumentHandler", "createTemp")
-
-		return
-	}
-
-	defer func() {
-		removeErr := os.Remove(f.Name())
-		if removeErr != nil {
-			log.Printf("Failed to remove temporary file: %v", removeErr)
-		}
-	}()
-
-	tmpl, err := template.New("").Parse("# {{.Title}}\n## {{.Subtitle}}\n\n{{.Body}}")
-	if err != nil {
-		HandleError(w, r, apperrors.InternalServerError(err), "DownloadNewDocumentHandler", "parseTemplate")
-
-		return
-	}
-
-	err = tmpl.Execute(f, struct{ Title, Subtitle, Body string }{title, subtitle, body})
-
-	closeErr := f.Close()
-	if closeErr != nil {
-		log.Printf("DownloadNewDocumentHandler: failed to close temp file: %v", closeErr)
-	}
-
-	if err != nil {
-		HandleError(w, r, apperrors.InternalServerError(err), "DownloadNewDocumentHandler", "writeTemp")
+		HandleError(w, r, apperrors.InternalServerError(err), "DownloadNewDocumentHandler", "render")
 
 		return
 	}
@@ -133,5 +104,8 @@ func DownloadNewDocumentHandler(w http.ResponseWriter, r *http.Request, a *auth.
 	w.Header().Set("Content-Disposition", "attachment; filename=\""+downloadFilename+"\"")
 	w.Header().Set("Content-Type", "text/markdown")
 
-	http.ServeFile(w, r, f.Name())
+	_, err = w.Write(content)
+	if err != nil {
+		log.Printf("DownloadNewDocumentHandler: failed to write response: %v", err)
+	}
 }

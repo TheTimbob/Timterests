@@ -216,4 +216,34 @@ func TestWriteDocumentHandler(t *testing.T) {
 			t.Errorf("expected redirect to /writer, got %q", loc)
 		}
 	})
+
+	t.Run("rejects document types outside the content directories", func(t *testing.T) {
+		a, addAuthCookie := testAuthentication(t)
+
+		s := testSetup(t, context.Background())
+		s.BaseDir = t.TempDir()
+
+		for _, docType := range []string{"images", "prompts", "articles/.."} {
+			form := url.Values{}
+			form.Set("document-type", docType)
+			form.Set("title", "Sneaky")
+			form.Set("body", "body")
+
+			req := httptest.NewRequestWithContext(
+				context.Background(), http.MethodPost, "/write",
+				strings.NewReader(form.Encode()),
+			)
+			req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+
+			addAuthCookie(req)
+
+			rec := httptest.NewRecorder()
+
+			web.WriteDocumentHandler(rec, req, *s, a)
+
+			if rec.Code != http.StatusBadRequest {
+				t.Errorf("%s: expected 400, got %d", docType, rec.Code)
+			}
+		}
+	})
 }
