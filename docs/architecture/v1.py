@@ -1,4 +1,4 @@
-"""Current hosting: a Lightsail container service."""
+"""Architecture v1: a Lightsail container service."""
 
 from diagrams import Cluster, Diagram, Edge
 from diagrams.aws.compute import Lightsail
@@ -11,7 +11,7 @@ from diagrams.onprem.client import Users
 
 graph_attr = {"splines": "spline", "nodesep": "1.0", "ranksep": "1.5", "pad": "0.5"}
 
-with Diagram("Before: Lightsail", filename="before", show=False, direction="LR", graph_attr=graph_attr):
+with Diagram("v1: Lightsail", filename="v1", show=False, direction="LR", graph_attr=graph_attr):
     users = Users("Visitors")
     dns = Route53("Route53\ntimterests.com")
     ci = GithubActions("GitHub Actions")

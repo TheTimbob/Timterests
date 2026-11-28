@@ -1,12 +1,13 @@
 # Architecture
 
-Hosting before and after the move off Lightsail.
+Each hosting architecture is a numbered version. The highest number is the target, or current once it ships.
 
-| Before                | After               |
-| --------------------- | ------------------- |
-| ![Before](before.png) | ![After](after.png) |
+| Version | Hosting                  | Diagram       |
+| ------- | ------------------------ | ------------- |
+| v1      | Lightsail container      | ![v1](v1.png) |
+| v2      | Lambda behind CloudFront | ![v2](v2.png) |
 
-The diagrams are code, built with [diagrams](https://diagrams.mingrammer.com/). Edit `before.py` or `after.py`, then regenerate:
+The diagrams are code, built with [diagrams](https://diagrams.mingrammer.com/). To add a version, copy the latest `vN.py` to `vN+1.py`, set its title and `filename` to match, and add a row above. Then regenerate everything:
 
 ```bash
 make diagrams

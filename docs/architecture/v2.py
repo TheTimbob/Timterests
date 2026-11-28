@@ -1,4 +1,4 @@
-"""Target hosting: Lambda behind CloudFront."""
+"""Architecture v2: Lambda behind CloudFront."""
 
 from diagrams import Cluster, Diagram, Edge
 from diagrams.aws.compute import ECR, Lambda
@@ -13,7 +13,7 @@ from diagrams.onprem.client import Users
 
 graph_attr = {"splines": "spline", "nodesep": "1.0", "ranksep": "1.5", "pad": "0.5"}
 
-with Diagram("After: Lambda behind CloudFront", filename="after", show=False, direction="LR", graph_attr=graph_attr):
+with Diagram("v2: Lambda behind CloudFront", filename="v2", show=False, direction="LR", graph_attr=graph_attr):
     users = Users("Visitors")
     dns = Route53("Route53\ntimterests.com")
     ci = GithubActions("GitHub Actions")

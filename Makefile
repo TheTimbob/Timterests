@@ -93,8 +93,9 @@ diagrams:
 		exit 1; \
 	fi
 	@echo "Generating architecture diagrams..."
-	@cd docs/architecture && uv run --with diagrams==0.25.1 python before.py
-	@cd docs/architecture && uv run --with diagrams==0.25.1 python after.py
+	@cd docs/architecture && for f in v*.py; do \
+		uv run --with diagrams==0.25.1 python $$f || exit 1; \
+	done
 
 # Deploy to AWS
 deploy:
