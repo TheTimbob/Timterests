@@ -229,7 +229,7 @@ func TestRegisterRoutesEndpoints(t *testing.T) {
 	}
 }
 
-func TestFaviconAndStorageRoutes(t *testing.T) {
+func TestPublicFileRoutes(t *testing.T) {
 	handler := newTestServer(t)
 
 	tests := []struct {

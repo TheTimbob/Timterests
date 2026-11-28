@@ -205,8 +205,8 @@ func (s *Storage) getS3Object(ctx context.Context, key string) (io.ReadCloser, e
 	return result.Body, nil
 }
 
-// closeLogged closes c and logs any error, for use in defer.
-func closeLogged(c io.Closer, key string) {
+// CloseLogged closes c and logs any error, for use in defer.
+func CloseLogged(c io.Closer, key string) {
 	err := c.Close()
 	if err != nil {
 		log.Printf("failed to close %s: %v", key, err)
@@ -248,7 +248,7 @@ func (s *Storage) GetPreparedFile(ctx context.Context, key string, document any)
 	if err != nil {
 		return err
 	}
-	defer closeLogged(file, key)
+	defer CloseLogged(file, key)
 
 	err = DecodeFile(file, document)
 	if err != nil {
@@ -414,7 +414,7 @@ func (s *Storage) GetDocumentBodyRaw(ctx context.Context, yamlKey string) (strin
 	if err != nil {
 		return "", fmt.Errorf("failed to get body file %s: %w", mdKey, err)
 	}
-	defer closeLogged(file, mdKey)
+	defer CloseLogged(file, mdKey)
 
 	content, err := io.ReadAll(file)
 	if err != nil {
@@ -518,7 +518,7 @@ func (s *Storage) GetDocumentBody(ctx context.Context, yamlKey string) (string, 
 	if err != nil {
 		return "", fmt.Errorf("failed to get body file %s: %w", mdKey, err)
 	}
-	defer closeLogged(file, mdKey)
+	defer CloseLogged(file, mdKey)
 
 	content, err := io.ReadAll(file)
 	if err != nil {

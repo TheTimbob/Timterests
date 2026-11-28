@@ -37,12 +37,7 @@ func ImageHandler(w http.ResponseWriter, r *http.Request, s storage.Storage) {
 		return
 	}
 
-	defer func() {
-		closeErr := file.Close()
-		if closeErr != nil {
-			log.Printf("ImageHandler: failed to close %s: %v", key, closeErr)
-		}
-	}()
+	defer storage.CloseLogged(file, key)
 
 	contentType := mime.TypeByExtension(path.Ext(key))
 	if contentType != "" {
