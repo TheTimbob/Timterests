@@ -82,6 +82,21 @@ watch:
             fi; \
         fi
 
+# Regenerate architecture diagrams (needs Graphviz and uv)
+diagrams:
+	@if ! command -v uv > /dev/null; then \
+		echo "uv is not installed: https://docs.astral.sh/uv/"; \
+		exit 1; \
+	fi
+	@if ! command -v dot > /dev/null; then \
+		echo "Graphviz is not installed: brew install graphviz"; \
+		exit 1; \
+	fi
+	@echo "Generating architecture diagrams..."
+	@cd docs/architecture && for f in v*.py; do \
+		uv run --with diagrams==0.25.1 python $$f || exit 1; \
+	done
+
 # Deploy to AWS
 deploy:
 	@echo "Deploying..."
@@ -93,4 +108,4 @@ deploy:
 	fi
 
 
-.PHONY: all build run test coverage clean watch create-user deploy complexity docker-run docker-down
+.PHONY: all build run test coverage clean watch create-user deploy complexity docker-run docker-down diagrams
