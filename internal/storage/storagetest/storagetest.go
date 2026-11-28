@@ -54,7 +54,7 @@ func New(tb testing.TB, dir string) *storage.Storage {
 		Credentials:  credentials.NewStaticCredentialsProvider("key", "secret", ""),
 	})
 
-	return &storage.Storage{UseS3: true, BucketName: Bucket, S3Client: client}
+	return &storage.Storage{BucketName: Bucket, S3Client: client}
 }
 
 // handler implements the subset of the S3 API that storage uses.

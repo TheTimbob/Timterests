@@ -9,6 +9,7 @@ import (
 	"io"
 	"log"
 	"os"
+	"path"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -24,77 +25,34 @@ import (
 // ErrNotFound is returned when a requested key does not exist.
 var ErrNotFound = errors.New("not found")
 
-// Storage provides storage operations with support for S3 and local filesystem.
+// Storage reads and writes content in an S3 bucket.
 type Storage struct {
-	UseS3      bool
 	BucketName string
-	BaseDir    string // Directory for local storage, defaults to "storage"; unused in S3 mode
 	S3Client   *s3.Client
 }
 
-// NewStorage initializes a new Storage instance.
+// NewStorage connects to the bucket named by AWS_BUCKET_NAME in AWS_REGION.
 func NewStorage(ctx context.Context) (*Storage, error) {
-	// The USE_S3 environment variable determines whether to use S3 or local storage.
-	useS3 := os.Getenv("USE_S3") == "true"
 	bucketName := os.Getenv("AWS_BUCKET_NAME")
 	region := os.Getenv("AWS_REGION")
 
-	if useS3 {
-		if bucketName == "" || region == "" {
-			return nil, errors.New("AWS_BUCKET_NAME or AWS_REGION is not set in the environment variables")
-		}
-
-		cfg, err := config.LoadDefaultConfig(ctx, config.WithRegion(region))
-		if err != nil {
-			return nil, fmt.Errorf("unable to load SDK config, %w", err)
-		}
-
-		client := s3.NewFromConfig(cfg)
-
-		return &Storage{
-			UseS3:      true,
-			BucketName: bucketName,
-			BaseDir:    "",
-			S3Client:   client,
-		}, nil
+	if bucketName == "" || region == "" {
+		return nil, errors.New("AWS_BUCKET_NAME or AWS_REGION is not set in the environment variables")
 	}
 
-	// Find project root by looking for go.mod
-	projectRoot, err := findProjectRoot()
+	cfg, err := config.LoadDefaultConfig(ctx, config.WithRegion(region))
 	if err != nil {
-		return nil, fmt.Errorf("failed to find project root: %w", err)
-	}
-
-	baseDir := filepath.Join(projectRoot, "storage")
-
-	// Verify storage directory exists
-	_, err = os.Stat(baseDir)
-	if err != nil {
-		if os.IsNotExist(err) {
-			return nil, fmt.Errorf("storage directory not found at %s", baseDir)
-		}
-
-		return nil, fmt.Errorf("failed to check storage directory: %w", err)
+		return nil, fmt.Errorf("unable to load SDK config, %w", err)
 	}
 
 	return &Storage{
-		UseS3:      false,
-		BucketName: "",
-		BaseDir:    baseDir,
-		S3Client:   nil,
+		BucketName: bucketName,
+		S3Client:   s3.NewFromConfig(cfg),
 	}, nil
 }
 
-// ListObjects lists the objects in the storage.
+// ListObjects lists every object under prefix, newest first.
 func (s *Storage) ListObjects(ctx context.Context, prefix string) ([]types.Object, error) {
-	if s.UseS3 {
-		return s.listS3Objects(ctx, prefix)
-	}
-
-	return s.listLocalObjects(prefix)
-}
-
-func (s *Storage) listS3Objects(ctx context.Context, prefix string) ([]types.Object, error) {
 	var (
 		err     error
 		output  *s3.ListObjectsV2Output
@@ -131,65 +89,13 @@ func (s *Storage) listS3Objects(ctx context.Context, prefix string) ([]types.Obj
 	return objects, nil
 }
 
-// listLocalObjects lists objects previously pulled from S3 or stored manually.
-// This doesn't recursively retrieve directories, only the files from the passed in directory.
-// Subdirectories are ignored.
-func (s *Storage) listLocalObjects(prefix string) ([]types.Object, error) {
-	fullPath, err := LocalPath(s.BaseDir, prefix)
+// GetFile streams the object at key from S3.
+func (s *Storage) GetFile(ctx context.Context, key string) (io.ReadCloser, error) {
+	err := ValidateKey(key)
 	if err != nil {
-		return nil, fmt.Errorf("getting local path: %w", err)
+		return nil, err
 	}
 
-	_, err = os.Stat(fullPath)
-	if os.IsNotExist(err) {
-		err = os.MkdirAll(fullPath, 0750)
-		if err != nil {
-			return nil, fmt.Errorf("creating local storage directory: %w", err)
-		}
-	} else if err != nil {
-		return nil, fmt.Errorf("checking local storage directory: %w", err)
-	}
-
-	entries, err := os.ReadDir(fullPath)
-	if err != nil {
-		return nil, fmt.Errorf("reading local storage directory: %w", err)
-	}
-
-	objects := make([]types.Object, 0, len(entries))
-	for _, entry := range entries {
-		// Use IsDir() to filter out directories
-		if entry.IsDir() {
-			continue
-		}
-
-		// File info for size and mod time
-		fileInfo, err := entry.Info()
-		if err != nil {
-			return nil, fmt.Errorf("getting file info: %w", err)
-		}
-
-		keyPath, err := LocalPath(prefix, entry.Name())
-		if err != nil {
-			return nil, fmt.Errorf("getting local path: %w", err)
-		}
-
-		objects = append(objects, types.Object{
-			Key:          aws.String(keyPath),
-			LastModified: aws.Time(fileInfo.ModTime()),
-			Size:         aws.Int64(fileInfo.Size()),
-		})
-	}
-
-	// Sort by date desc
-	sort.Slice(objects, func(i, j int) bool {
-		return objects[i].LastModified.After(*objects[j].LastModified)
-	})
-
-	return objects, nil
-}
-
-// getS3Object streams an object's body straight from S3.
-func (s *Storage) getS3Object(ctx context.Context, key string) (io.ReadCloser, error) {
 	result, err := s.S3Client.GetObject(ctx, &s3.GetObjectInput{
 		Bucket: aws.String(s.BucketName),
 		Key:    aws.String(key),
@@ -230,35 +136,11 @@ func (s *Storage) GetPreparedFile(ctx context.Context, key string, document any)
 	return nil
 }
 
-// GetFile opens key for reading, from S3 or the local directory, without touching disk in S3 mode.
-func (s *Storage) GetFile(ctx context.Context, key string) (io.ReadCloser, error) {
-	localPath, err := LocalPath(s.BaseDir, key)
-	if err != nil {
-		return nil, fmt.Errorf("getting local path: %w", err)
-	}
-
-	if s.UseS3 {
-		return s.getS3Object(ctx, key)
-	}
-
-	info, err := os.Stat(localPath)
-	if os.IsNotExist(err) || (err == nil && info.IsDir()) {
-		return nil, fmt.Errorf("%w: %s", ErrNotFound, key)
-	}
-
-	// #nosec G304 -- localPath is validated by LocalPath to prevent path traversal
-	file, err := os.Open(localPath)
-	if err != nil {
-		return nil, fmt.Errorf("failed to open file: %w", err)
-	}
-
-	return file, nil
-}
-
 // GetImage returns the URL path an image is served from.
 func (s *Storage) GetImage(imageName string) (string, error) {
-	if !filepath.IsLocal(imageName) {
-		return "", fmt.Errorf("invalid filepath: %s", imageName)
+	err := ValidateKey(imageName)
+	if err != nil {
+		return "", err
 	}
 
 	return "/storage/" + imageName, nil
@@ -298,67 +180,30 @@ func (s *Storage) Health() HealthResult {
 	}
 }
 
+// checkStorage reports whether the bucket is reachable, giving up after a few seconds.
 func (s *Storage) checkStorage() string {
-	if s.UseS3 {
-		_, err := s.S3Client.HeadBucket(context.Background(), &s3.HeadBucketInput{
-			Bucket: aws.String(s.BucketName),
-		})
-		if err != nil {
-			log.Printf("health: S3 connection down: %v", err)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
 
-			return fmt.Sprintf("error: %v", err)
-		}
+	_, err := s.S3Client.HeadBucket(ctx, &s3.HeadBucketInput{
+		Bucket: aws.String(s.BucketName),
+	})
+	if err != nil {
+		log.Printf("health: S3 connection down: %v", err)
 
-		return "ok"
-	}
-
-	_, err := os.Stat(s.BaseDir)
-	if os.IsNotExist(err) {
-		return "error: local storage directory missing"
+		return fmt.Sprintf("error: %v", err)
 	}
 
 	return "ok"
 }
 
-// findProjectRoot walks up the directory tree to find the project root based on go.mod.
-func findProjectRoot() (string, error) {
-	cwd, err := os.Getwd()
-	if err != nil {
-		return "", fmt.Errorf("failed to get current working directory: %w", err)
+// ValidateKey rejects empty, absolute, traversing and non-canonical keys.
+func ValidateKey(key string) error {
+	if !filepath.IsLocal(key) || path.Clean(key) != key {
+		return fmt.Errorf("invalid key: %s", key)
 	}
 
-	dir := cwd
-	for {
-		// Check if go.mod exists in current directory
-		goModPath := filepath.Join(dir, "go.mod")
-
-		_, err := os.Stat(goModPath)
-		if err == nil {
-			return dir, nil
-		}
-
-		// Move up one directory
-		parent := filepath.Dir(dir)
-		if parent == dir {
-			// Reached root without finding go.mod
-			return "", errors.New("could not find project root (go.mod)")
-		}
-
-		dir = parent
-	}
-}
-
-// LocalPath checks validity and security of filename, returning the full local path.
-func LocalPath(path, filename string) (string, error) {
-	fp := filepath.Join(path, filename)
-	cleaned := filepath.Clean(fp)
-
-	// IsLocal ensures filename is within the subtree, not absolute, and not empty.
-	if !filepath.IsLocal(filename) {
-		return "", fmt.Errorf("invalid filepath: %s", filename)
-	}
-
-	return cleaned, nil
+	return nil
 }
 
 // --- Helpers ---
@@ -396,56 +241,36 @@ func (s *Storage) GetDocumentBodyRaw(ctx context.Context, yamlKey string) (strin
 	return string(content), nil
 }
 
-// WriteFile stores raw bytes at key, straight to S3 in S3 mode or to the local directory otherwise.
+// WriteFile stores raw bytes at key in S3.
 func (s *Storage) WriteFile(ctx context.Context, key string, content []byte) error {
-	path, err := LocalPath(s.BaseDir, key)
+	err := ValidateKey(key)
 	if err != nil {
-		return fmt.Errorf("getting local path: %w", err)
+		return err
 	}
 
-	if s.UseS3 {
-		_, err = s.S3Client.PutObject(ctx, &s3.PutObjectInput{
-			Bucket: aws.String(s.BucketName),
-			Key:    aws.String(key),
-			Body:   bytes.NewReader(content),
-		})
-		if err != nil {
-			return fmt.Errorf("failed to upload %s: %w", key, err)
-		}
-
-		return nil
-	}
-
-	err = os.MkdirAll(filepath.Dir(path), 0750)
+	_, err = s.S3Client.PutObject(ctx, &s3.PutObjectInput{
+		Bucket: aws.String(s.BucketName),
+		Key:    aws.String(key),
+		Body:   bytes.NewReader(content),
+	})
 	if err != nil {
-		return fmt.Errorf("failed to create directory for %s: %w", key, err)
-	}
-
-	err = os.WriteFile(path, content, 0600)
-	if err != nil {
-		return fmt.Errorf("failed to write %s: %w", key, err)
+		return fmt.Errorf("failed to upload %s: %w", key, err)
 	}
 
 	return nil
 }
 
 // DeleteDocument removes both halves of a document — the .yaml metadata and the
-// .md body — from whichever storage mode is active.
+// .md body.
 //
 // A missing file is not an error: the goal is that the document is gone, and a
-// half-written document must still be removable.
+// half-written document must still be removable. S3 already treats deleting a
+// missing key as success.
 func (s *Storage) DeleteDocument(ctx context.Context, yamlKey string) error {
 	mdKey := strings.TrimSuffix(yamlKey, ".yaml") + ".md"
 
 	for _, key := range []string{yamlKey, mdKey} {
-		var err error
-
-		if s.UseS3 {
-			err = s.deleteS3Object(ctx, key)
-		} else {
-			err = s.deleteLocalFile(key)
-		}
-
+		err := s.deleteObject(ctx, key)
 		if err != nil {
 			return err
 		}
@@ -454,27 +279,19 @@ func (s *Storage) DeleteDocument(ctx context.Context, yamlKey string) error {
 	return nil
 }
 
-func (s *Storage) deleteS3Object(ctx context.Context, key string) error {
-	_, err := s.S3Client.DeleteObject(ctx, &s3.DeleteObjectInput{
+// deleteObject removes key from the bucket.
+func (s *Storage) deleteObject(ctx context.Context, key string) error {
+	err := ValidateKey(key)
+	if err != nil {
+		return err
+	}
+
+	_, err = s.S3Client.DeleteObject(ctx, &s3.DeleteObjectInput{
 		Bucket: aws.String(s.BucketName),
 		Key:    aws.String(key),
 	})
 	if err != nil {
 		return fmt.Errorf("failed to delete %s from S3: %w", key, err)
-	}
-
-	return nil
-}
-
-func (s *Storage) deleteLocalFile(key string) error {
-	path, err := LocalPath(s.BaseDir, key)
-	if err != nil {
-		return fmt.Errorf("getting local path: %w", err)
-	}
-
-	err = os.Remove(path)
-	if err != nil && !os.IsNotExist(err) {
-		return fmt.Errorf("failed to delete %s: %w", key, err)
 	}
 
 	return nil

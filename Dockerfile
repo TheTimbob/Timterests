@@ -17,7 +17,6 @@ FROM alpine:3.22.2 AS prod
 WORKDIR /app
 
 COPY --from=build /app/main /app/main
-COPY --from=build /app/go.mod /app/go.mod
 
 EXPOSE ${PORT}
 ENTRYPOINT ["./main"]

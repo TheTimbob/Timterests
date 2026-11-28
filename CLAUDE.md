@@ -31,28 +31,30 @@ This is a personal blog and content management system built with Go, Templ, and 
 cmd/api/main.go → internal/server/server.go (NewServer)
                 → internal/server/routes.go (RegisterRoutes)
                 → cmd/web/*.go (handlers)
-                → internal/storage/ (YAML files or S3)
+                → internal/storage/ (S3)
 ```
 
 ### Key Packages
 
 - **`cmd/web/`** — HTTP handlers and Templ templates. Each content type has a `*.go` (handler logic), `*.templ` (template source), and generated `*_templ.go`. **Never edit `_templ.go` files directly.**
 - **`internal/server/`** — HTTP server setup and route registration. Routes pass `storage.Storage` and `auth.Auth` into handlers.
-- **`internal/storage/`** — Dual-mode storage abstraction (S3 or local filesystem). Content files are YAML; the `body` field is markdown converted to HTML at read time.
+- **`internal/storage/`** — S3 storage. Each document is a `.yaml` metadata file plus a `.md` body, converted to HTML at read time.
 - **`internal/model/`** — Shared `Document` struct (`title`, `subtitle`, `body`, `tags`) embedded by all content types via `yaml:",inline"`.
 - **`internal/auth/`** — Cookie-based sessions (gorilla/sessions). Sign-in is Google via an Amazon Cognito user pool; `oidc.go` performs the handshake and admits only members of the pool's `admins` group. There is no user database.
 
 ### Content Types
 
-Four content types all embed `model.Document`: `Article` (has `date`), `Project`, `ReadingList` (has `author`, `link`), `Letter`. Each is stored as a YAML file under `storage/{articles,projects,reading-list,letters}/`.
+Four content types all embed `model.Document`: `Article` (has `date`), `Project`, `ReadingList` (has `author`, `link`), `Letter`. Each is stored as a `.yaml` + `.md` pair under `{articles,projects,reading-list,letters}/` in the S3 bucket.
 
 ### HTMX Pattern
 
 Handlers check `r.Header.Get("Hx-Request") == "true"` to return either a full page component or a partial fragment. This is the primary mechanism for partial page updates.
 
-### Storage Modes
+### Storage
 
-Controlled by the `USE_S3` env var. In local mode, files are read directly from `storage/`. In S3 mode, documents are streamed from the bucket into memory and writes and deletes go straight to the bucket, with nothing on disk. Only `images/` is served publicly, at `/storage/images/...`; every other prefix (letters, prompts, documents) is private. The Docker image does not include `storage/`, so it only runs in S3 mode.
+S3 is the only backend, in local dev too. Documents are streamed from the bucket into memory, and writes and deletes go straight to the bucket, with nothing on disk. An S3 failure returns an error page; there is no fallback. Only `images/` is served publicly, at `/storage/images/...`; every other prefix (letters, prompts, documents) is private.
+
+Tests use `internal/storage/storagetest`, an S3 stub backed by a directory. `storage/testdata/` holds the shared fixtures.
 
 ### Required Environment Variables
 
@@ -61,9 +63,8 @@ Controlled by the `USE_S3` env var. In local mode, files are read directly from 
 | `PORT`                           | HTTP server port                                                                 |
 | `SESSION_NAME`                   | Session cookie name (public identifier, not a secret)                            |
 | `SESSION_KEY`                    | Secret signing the session cookie; min 32 chars, server refuses to start if short |
-| `USE_S3`                         | Set to `"true"` to use S3; otherwise local                                       |
-| `AWS_BUCKET_NAME`                | S3 bucket (required if `USE_S3=true`)                                            |
-| `AWS_REGION`                     | AWS region (required if `USE_S3=true`)                                           |
+| `AWS_BUCKET_NAME`                | S3 content bucket (required; server refuses to start without it)                 |
+| `AWS_REGION`                     | Bucket's AWS region (required)                                                   |
 | `GOATCOUNTER_URL`                | GoatCounter subdomain (e.g. `mysite.goatcounter.com`); omit to disable analytics |
 | `SITE_URL`                       | Base URL for SEO (canonical, sitemap, OG tags) and the OAuth callback            |
 | `COGNITO_DOMAIN`                 | Cognito hosted domain; used for the logout endpoint                              |
