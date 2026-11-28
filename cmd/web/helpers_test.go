@@ -4,24 +4,17 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
-	"path/filepath"
 	"testing"
 	"timterests/internal/auth"
 	"timterests/internal/storage"
+	"timterests/internal/storage/storagetest"
 )
 
-func testSetup(t *testing.T, ctx context.Context) *storage.Storage {
+// testSetup returns storage serving the shared testdata fixtures through the S3 stub.
+func testSetup(t *testing.T, _ context.Context) *storage.Storage {
 	t.Helper()
-	t.Setenv("USE_S3", "false")
 
-	s, err := storage.NewStorage(ctx)
-	if err != nil {
-		t.Fatalf("failed to initialize storage: %v", err)
-	}
-
-	s.BaseDir = filepath.Join(s.BaseDir, "testdata")
-
-	return s
+	return storagetest.New(t, "../../storage/testdata")
 }
 
 // testAuthentication sets up authentication for all tests in a test function.

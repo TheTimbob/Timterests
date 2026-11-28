@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"timterests/internal/server"
-	"timterests/internal/storage"
+	"timterests/internal/storage/storagetest"
 )
 
 func TestRoutes(t *testing.T) {
@@ -59,10 +59,7 @@ func TestSecurityHeaders(t *testing.T) {
 	isolateWorkingDir(t)
 
 	s := &server.Server{
-		Storage: &storage.Storage{
-			UseS3:   false,
-			BaseDir: t.TempDir(),
-		},
+		Storage: storagetest.New(t, t.TempDir()),
 	}
 
 	svr := httptest.NewServer(s.RegisterRoutes())
@@ -107,10 +104,7 @@ func TestCORSPreflight(t *testing.T) {
 	t.Setenv("SITE_URL", "https://example.com")
 
 	s := &server.Server{
-		Storage: &storage.Storage{
-			UseS3:   false,
-			BaseDir: t.TempDir(),
-		},
+		Storage: storagetest.New(t, t.TempDir()),
 	}
 
 	svr := httptest.NewServer(s.RegisterRoutes())
@@ -171,10 +165,7 @@ func TestHelloWorldContentType(t *testing.T) {
 
 func TestRegisterRoutesEndpoints(t *testing.T) {
 	s := &server.Server{
-		Storage: &storage.Storage{
-			UseS3:   false,
-			BaseDir: t.TempDir(),
-		},
+		Storage: storagetest.New(t, t.TempDir()),
 	}
 
 	svr := httptest.NewServer(s.RegisterRoutes())
@@ -257,10 +248,7 @@ func TestPublicFileRoutes(t *testing.T) {
 
 func TestRecoveryMiddlewarePanic(t *testing.T) {
 	s := &server.Server{
-		Storage: &storage.Storage{
-			UseS3:   false,
-			BaseDir: t.TempDir(),
-		},
+		Storage: storagetest.New(t, t.TempDir()),
 		// auth is nil — /letters calls a.IsAuthenticated → nil deref → panic
 	}
 
@@ -286,6 +274,7 @@ func TestRecoveryMiddlewarePanic(t *testing.T) {
 
 func TestNewServer(t *testing.T) {
 	t.Setenv("PORT", "18080")
+	storagetest.IsolateAWSConfig(t)
 	t.Setenv("SESSION_NAME", "test-session")
 	t.Setenv("SESSION_KEY", "test-signing-key-at-least-32-chars!!")
 
@@ -303,6 +292,7 @@ func TestNewServer(t *testing.T) {
 // anyone forge a session cookie and reach the admin routes.
 func TestNewServerRejectsWeakSessionKey(t *testing.T) {
 	t.Setenv("PORT", "18081")
+	storagetest.IsolateAWSConfig(t)
 	t.Setenv("SESSION_NAME", "test-session")
 	t.Setenv("SESSION_KEY", "too-short")
 

@@ -9,6 +9,7 @@ import (
 	"testing"
 	"timterests/cmd/web"
 	"timterests/internal/auth"
+	"timterests/internal/storage/storagetest"
 
 	"github.com/PuerkitoBio/goquery"
 )
@@ -178,13 +179,10 @@ func TestWriteDocumentHandler(t *testing.T) {
 		}
 	})
 
-	t.Run("writes document to local storage", func(t *testing.T) {
+	t.Run("writes document to storage", func(t *testing.T) {
 		a, addAuthCookie := testAuthentication(t)
 
-		tmpDir := t.TempDir()
-
-		s := testSetup(t, context.Background())
-		s.BaseDir = tmpDir
+		s := storagetest.New(t, t.TempDir())
 
 		form := url.Values{}
 		form.Set("document-type", "projects")
@@ -220,8 +218,7 @@ func TestWriteDocumentHandler(t *testing.T) {
 	t.Run("rejects document types outside the content directories", func(t *testing.T) {
 		a, addAuthCookie := testAuthentication(t)
 
-		s := testSetup(t, context.Background())
-		s.BaseDir = t.TempDir()
+		s := storagetest.New(t, t.TempDir())
 
 		for _, docType := range []string{"images", "prompts", "articles/.."} {
 			form := url.Values{}

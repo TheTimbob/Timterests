@@ -23,17 +23,21 @@ type Server struct {
 	oidc    *auth.OIDC
 }
 
-// NewServer creates and configures a new HTTP server instance.
+// NewServer creates and configures a new HTTP server instance backed by the configured S3 bucket.
 func NewServer() *http.Server {
-	port, err := strconv.Atoi(os.Getenv("PORT"))
-	if err != nil {
-		panic(fmt.Sprintf("failed to parse PORT: %v", err))
-	}
-
-	// Initialize Storage (handles both S3 and local)
 	store, err := storage.NewStorage(context.Background())
 	if err != nil {
 		panic(fmt.Sprintf("failed to initialize storage: %v", err))
+	}
+
+	return NewServerWithStorage(store)
+}
+
+// NewServerWithStorage creates and configures a new HTTP server instance using store.
+func NewServerWithStorage(store *storage.Storage) *http.Server {
+	port, err := strconv.Atoi(os.Getenv("PORT"))
+	if err != nil {
+		panic(fmt.Sprintf("failed to parse PORT: %v", err))
 	}
 
 	// Initialize Auth. A weak signing key is refused outright: it would let anyone
