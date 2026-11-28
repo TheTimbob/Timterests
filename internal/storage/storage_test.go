@@ -6,8 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
-	"net/http"
-	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -15,35 +13,13 @@ import (
 	"testing/fstest"
 	"time"
 
-	"github.com/aws/aws-sdk-go-v2/aws"
-	"github.com/aws/aws-sdk-go-v2/credentials"
-	"github.com/aws/aws-sdk-go-v2/service/s3"
-
 	"timterests/internal/model"
 	"timterests/internal/storage"
+	"timterests/internal/storage/storagetest"
 )
 
 func TestStorage(t *testing.T) {
 	t.Parallel()
-
-	t.Run("create new storage instance", func(t *testing.T) {
-		s, err := storage.NewStorage(t.Context())
-		if err != nil {
-			t.Fatalf("Expected no error, got %v", err)
-		}
-
-		if s.UseS3 != false {
-			t.Errorf("Expected UseS3 to be false, got %v", s.UseS3)
-		}
-
-		if s.BucketName != "" {
-			t.Errorf("Expected empty BucketName for local storage, got %v", s.BucketName)
-		}
-		// For local storage, BaseDir should be set
-		if s.BaseDir == "" {
-			t.Errorf("Expected BaseDir to be set, got empty string")
-		}
-	})
 
 	t.Run("decode yaml document", func(t *testing.T) {
 		t.Parallel()
@@ -180,10 +156,7 @@ func TestStorage(t *testing.T) {
 }
 
 func TestHealthOK(t *testing.T) {
-	s := &storage.Storage{
-		UseS3:   false,
-		BaseDir: t.TempDir(),
-	}
+	s := storagetest.New(t, t.TempDir())
 
 	result := s.Health()
 
@@ -228,10 +201,8 @@ func TestHealthOK(t *testing.T) {
 }
 
 func TestHealthDegradedStorageDown(t *testing.T) {
-	s := &storage.Storage{
-		UseS3:   false,
-		BaseDir: "/nonexistent/path/that/does/not/exist",
-	}
+	s := storagetest.New(t, t.TempDir())
+	s.BucketName = "missing"
 
 	result := s.Health()
 
@@ -277,51 +248,32 @@ func TestFormatFileSize(t *testing.T) {
 	}
 }
 
-func TestLocalPath(t *testing.T) {
+func TestValidateKey(t *testing.T) {
 	t.Parallel()
 
-	t.Run("valid relative path", func(t *testing.T) {
-		t.Parallel()
+	tests := []struct {
+		name  string
+		key   string
+		valid bool
+	}{
+		{"relative key", "articles/test.md", true},
+		{"absolute path", "/etc/passwd", false},
+		{"parent traversal", "../../../etc/passwd", false},
+		{"empty key", "", false},
+		{"doubled slash", "articles//x.yaml", false},
+		{"dot segment", "articles/./x.yaml", false},
+	}
 
-		result, err := storage.LocalPath("/base", "articles/test.md")
-		if err != nil {
-			t.Fatalf("unexpected error: %v", err)
-		}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
 
-		// Build the expectation the same way LocalPath does, so the assertion
-		// does not depend on the host's path separator.
-		expected := filepath.Join("/base", "articles/test.md")
-		if result != expected {
-			t.Errorf("expected %q, got %q", expected, result)
-		}
-	})
-
-	t.Run("rejects absolute path", func(t *testing.T) {
-		t.Parallel()
-
-		_, err := storage.LocalPath("/base", "/etc/passwd")
-		if err == nil {
-			t.Error("expected error for absolute path traversal")
-		}
-	})
-
-	t.Run("rejects parent directory traversal", func(t *testing.T) {
-		t.Parallel()
-
-		_, err := storage.LocalPath("/base", "../../../etc/passwd")
-		if err == nil {
-			t.Error("expected error for parent directory traversal")
-		}
-	})
-
-	t.Run("rejects empty filename", func(t *testing.T) {
-		t.Parallel()
-
-		_, err := storage.LocalPath("/base", "")
-		if err == nil {
-			t.Error("expected error for empty filename")
-		}
-	})
+			err := storage.ValidateKey(tc.key)
+			if (err == nil) != tc.valid {
+				t.Errorf("ValidateKey(%q) error = %v, want valid=%v", tc.key, err, tc.valid)
+			}
+		})
+	}
 }
 
 func TestDecodeFileError(t *testing.T) {
@@ -341,14 +293,14 @@ func TestDecodeFileError(t *testing.T) {
 	})
 }
 
-func TestListObjectsLocal(t *testing.T) {
+func TestListObjects(t *testing.T) {
 	t.Parallel()
 
 	t.Run("lists files sorted by modified date descending", func(t *testing.T) {
 		t.Parallel()
 
-		baseDir := t.TempDir()
-		subDir := filepath.Join(baseDir, "articles")
+		bucketDir := t.TempDir()
+		subDir := filepath.Join(bucketDir, "articles")
 
 		err := os.MkdirAll(subDir, 0750)
 		if err != nil {
@@ -375,7 +327,7 @@ func TestListObjectsLocal(t *testing.T) {
 			t.Fatalf("failed to set mod time for bravo: %v", err)
 		}
 
-		s := &storage.Storage{UseS3: false, BaseDir: baseDir}
+		s := storagetest.New(t, bucketDir)
 
 		objects, err := s.ListObjects(context.Background(), "articles")
 		if err != nil {
@@ -392,11 +344,11 @@ func TestListObjectsLocal(t *testing.T) {
 		}
 	})
 
-	t.Run("skips subdirectories", func(t *testing.T) {
+	t.Run("ignores empty folders", func(t *testing.T) {
 		t.Parallel()
 
-		baseDir := t.TempDir()
-		subDir := filepath.Join(baseDir, "projects")
+		bucketDir := t.TempDir()
+		subDir := filepath.Join(bucketDir, "projects")
 
 		err := os.MkdirAll(filepath.Join(subDir, "nested"), 0750)
 		if err != nil {
@@ -408,7 +360,7 @@ func TestListObjectsLocal(t *testing.T) {
 			t.Fatalf("failed to write file: %v", err)
 		}
 
-		s := &storage.Storage{UseS3: false, BaseDir: baseDir}
+		s := storagetest.New(t, bucketDir)
 
 		objects, err := s.ListObjects(context.Background(), "projects")
 		if err != nil {
@@ -416,15 +368,14 @@ func TestListObjectsLocal(t *testing.T) {
 		}
 
 		if len(objects) != 1 {
-			t.Errorf("expected 1 object (skipping directory), got %d", len(objects))
+			t.Errorf("expected 1 object, got %d", len(objects))
 		}
 	})
 
-	t.Run("creates directory if missing", func(t *testing.T) {
+	t.Run("returns nothing for an empty prefix", func(t *testing.T) {
 		t.Parallel()
 
-		baseDir := t.TempDir()
-		s := &storage.Storage{UseS3: false, BaseDir: baseDir}
+		s := storagetest.New(t, t.TempDir())
 
 		objects, err := s.ListObjects(context.Background(), "new-type")
 		if err != nil {
@@ -432,28 +383,19 @@ func TestListObjectsLocal(t *testing.T) {
 		}
 
 		if len(objects) != 0 {
-			t.Errorf("expected 0 objects for newly created dir, got %d", len(objects))
-		}
-
-		info, statErr := os.Stat(filepath.Join(baseDir, "new-type"))
-		if statErr != nil {
-			t.Fatalf("expected directory to be created: %v", statErr)
-		}
-
-		if !info.IsDir() {
-			t.Error("expected a directory, not a file")
+			t.Errorf("expected 0 objects, got %d", len(objects))
 		}
 	})
 }
 
-func TestGetFileLocal(t *testing.T) {
+func TestGetFile(t *testing.T) {
 	t.Parallel()
 
-	t.Run("reads existing local file", func(t *testing.T) {
+	t.Run("reads an existing object", func(t *testing.T) {
 		t.Parallel()
 
-		baseDir := t.TempDir()
-		articlesDir := filepath.Join(baseDir, "articles")
+		bucketDir := t.TempDir()
+		articlesDir := filepath.Join(bucketDir, "articles")
 
 		err := os.MkdirAll(articlesDir, 0750)
 		if err != nil {
@@ -465,7 +407,7 @@ func TestGetFileLocal(t *testing.T) {
 			t.Fatalf("failed to write file: %v", err)
 		}
 
-		s := &storage.Storage{UseS3: false, BaseDir: baseDir}
+		s := storagetest.New(t, bucketDir)
 
 		file, err := s.GetFile(context.Background(), "articles/test.yaml")
 		if err != nil {
@@ -486,7 +428,7 @@ func TestGetFileLocal(t *testing.T) {
 	t.Run("returns ErrNotFound for nonexistent file", func(t *testing.T) {
 		t.Parallel()
 
-		s := &storage.Storage{UseS3: false, BaseDir: t.TempDir()}
+		s := storagetest.New(t, t.TempDir())
 
 		_, err := s.GetFile(context.Background(), "articles/missing.yaml")
 		if !errors.Is(err, storage.ErrNotFound) {
@@ -495,57 +437,11 @@ func TestGetFileLocal(t *testing.T) {
 	})
 }
 
-func TestGetFileS3(t *testing.T) {
+func TestWriteAndDelete(t *testing.T) {
 	t.Parallel()
 
-	s, dir := newStubS3Storage(t, map[string]string{"articles/test.yaml": "title: From S3"})
-
-	t.Run("streams the object without writing to disk", func(t *testing.T) {
-		file, err := s.GetFile(t.Context(), "articles/test.yaml")
-		if err != nil {
-			t.Fatalf("GetFile error: %v", err)
-		}
-		defer file.Close()
-
-		content, err := io.ReadAll(file)
-		if err != nil {
-			t.Fatalf("failed to read body: %v", err)
-		}
-
-		if string(content) != "title: From S3" {
-			t.Errorf("expected S3 content, got %q", string(content))
-		}
-
-		entries, err := os.ReadDir(dir)
-		if err != nil {
-			t.Fatalf("failed to read dir: %v", err)
-		}
-
-		if len(entries) != 0 {
-			t.Errorf("expected nothing written locally, found %d entries", len(entries))
-		}
-	})
-
-	t.Run("returns ErrNotFound for a missing key", func(t *testing.T) {
-		_, err := s.GetFile(t.Context(), "articles/missing.yaml")
-		if !errors.Is(err, storage.ErrNotFound) {
-			t.Errorf("expected ErrNotFound, got %v", err)
-		}
-	})
-
-	t.Run("health uses HeadBucket", func(t *testing.T) {
-		result := s.Health()
-		if !result.Healthy() {
-			t.Errorf("expected healthy, got %+v", result)
-		}
-	})
-}
-
-func TestWriteAndDeleteS3(t *testing.T) {
-	t.Parallel()
-
-	objects := map[string]string{}
-	s, dir := newStubS3Storage(t, objects)
+	dir := t.TempDir()
+	s := storagetest.New(t, dir)
 
 	err := s.WriteFile(t.Context(), "articles/new.yaml", []byte("title: New"))
 	if err != nil {
@@ -557,17 +453,9 @@ func TestWriteAndDeleteS3(t *testing.T) {
 		t.Fatalf("WriteFile error: %v", err)
 	}
 
-	if objects["articles/new.yaml"] != "title: New" {
-		t.Errorf("expected yaml uploaded, got %q", objects["articles/new.yaml"])
-	}
-
-	entries, err := os.ReadDir(dir)
-	if err != nil {
-		t.Fatalf("failed to read dir: %v", err)
-	}
-
-	if len(entries) != 0 {
-		t.Errorf("expected nothing written locally, found %d entries", len(entries))
+	written, err := os.ReadFile(filepath.Join(dir, "articles", "new.yaml"))
+	if err != nil || string(written) != "title: New" {
+		t.Errorf("expected yaml uploaded, got %q (%v)", written, err)
 	}
 
 	err = s.DeleteDocument(t.Context(), "articles/new.yaml")
@@ -575,53 +463,12 @@ func TestWriteAndDeleteS3(t *testing.T) {
 		t.Fatalf("DeleteDocument error: %v", err)
 	}
 
-	if len(objects) != 0 {
-		t.Errorf("expected both halves deleted, still have %v", objects)
-	}
-}
-
-// newStubS3Storage returns S3-mode storage backed by an in-memory S3 stub and the BaseDir it was given.
-func newStubS3Storage(t *testing.T, objects map[string]string) (*storage.Storage, string) {
-	t.Helper()
-
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		key := strings.TrimPrefix(r.URL.Path, "/bucket/")
-
-		switch {
-		case r.Method == http.MethodHead && r.URL.Path == "/bucket":
-			w.WriteHeader(http.StatusOK)
-		case r.Method == http.MethodGet:
-			body, ok := objects[key]
-			if !ok {
-				w.WriteHeader(http.StatusNotFound)
-				_, _ = w.Write([]byte(`<Error><Code>NoSuchKey</Code></Error>`))
-
-				return
-			}
-
-			_, _ = w.Write([]byte(body))
-		case r.Method == http.MethodPut:
-			body, _ := io.ReadAll(r.Body)
-			objects[key] = string(body)
-		case r.Method == http.MethodDelete:
-			delete(objects, key)
-			w.WriteHeader(http.StatusNoContent)
-		default:
-			w.WriteHeader(http.StatusNotImplemented)
+	for _, name := range []string{"new.yaml", "new.md"} {
+		_, err = os.Stat(filepath.Join(dir, "articles", name))
+		if !os.IsNotExist(err) {
+			t.Errorf("expected %s deleted", name)
 		}
-	}))
-	t.Cleanup(srv.Close)
-
-	client := s3.New(s3.Options{
-		Region:       "us-east-2",
-		BaseEndpoint: aws.String(srv.URL),
-		UsePathStyle: true,
-		Credentials:  credentials.NewStaticCredentialsProvider("key", "secret", ""),
-	})
-
-	dir := t.TempDir()
-
-	return &storage.Storage{UseS3: true, BucketName: "bucket", BaseDir: dir, S3Client: client}, dir
+	}
 }
 
 func TestGetImage(t *testing.T) {
@@ -630,7 +477,7 @@ func TestGetImage(t *testing.T) {
 	t.Run("returns web path", func(t *testing.T) {
 		t.Parallel()
 
-		s := &storage.Storage{UseS3: false, BaseDir: t.TempDir()}
+		s := storagetest.New(t, t.TempDir())
 
 		result, err := s.GetImage("images/photo.jpg")
 		if err != nil {
@@ -646,7 +493,7 @@ func TestGetImage(t *testing.T) {
 	t.Run("returns error for path traversal", func(t *testing.T) {
 		t.Parallel()
 
-		s := &storage.Storage{UseS3: false, BaseDir: t.TempDir()}
+		s := storagetest.New(t, t.TempDir())
 
 		_, err := s.GetImage("../etc/passwd")
 		if err == nil {
@@ -658,8 +505,8 @@ func TestGetImage(t *testing.T) {
 func TestGetPreparedFile(t *testing.T) {
 	t.Parallel()
 
-	baseDir := t.TempDir()
-	articlesDir := filepath.Join(baseDir, "articles")
+	bucketDir := t.TempDir()
+	articlesDir := filepath.Join(bucketDir, "articles")
 
 	err := os.MkdirAll(articlesDir, 0750)
 	if err != nil {
@@ -673,7 +520,7 @@ func TestGetPreparedFile(t *testing.T) {
 		t.Fatalf("failed to write yaml: %v", err)
 	}
 
-	s := &storage.Storage{UseS3: false, BaseDir: baseDir}
+	s := storagetest.New(t, bucketDir)
 
 	t.Run("GetPreparedFile decodes yaml", func(t *testing.T) {
 		t.Parallel()
@@ -694,8 +541,8 @@ func TestGetPreparedFile(t *testing.T) {
 func TestGetDocumentBody(t *testing.T) {
 	t.Parallel()
 
-	baseDir := t.TempDir()
-	articlesDir := filepath.Join(baseDir, "articles")
+	bucketDir := t.TempDir()
+	articlesDir := filepath.Join(bucketDir, "articles")
 
 	err := os.MkdirAll(articlesDir, 0750)
 	if err != nil {
@@ -709,7 +556,7 @@ func TestGetDocumentBody(t *testing.T) {
 		t.Fatalf("failed to write md file: %v", err)
 	}
 
-	s := &storage.Storage{UseS3: false, BaseDir: baseDir}
+	s := storagetest.New(t, bucketDir)
 
 	t.Run("GetDocumentBodyRaw returns raw markdown", func(t *testing.T) {
 		t.Parallel()
@@ -758,4 +605,30 @@ func getYAMLDocument() *fstest.MapFile {
 				"preview: A brief preview.\ntags:\n  - test\n  - document\n",
 		),
 	}
+}
+
+func TestNewStorage(t *testing.T) {
+	t.Run("requires a bucket and region", func(t *testing.T) {
+		storagetest.IsolateAWSConfig(t)
+		t.Setenv("AWS_BUCKET_NAME", "")
+		t.Setenv("AWS_REGION", "")
+
+		_, err := storage.NewStorage(t.Context())
+		if err == nil {
+			t.Error("expected an error without bucket config")
+		}
+	})
+
+	t.Run("connects to the configured bucket", func(t *testing.T) {
+		storagetest.IsolateAWSConfig(t)
+
+		s, err := storage.NewStorage(t.Context())
+		if err != nil {
+			t.Fatalf("expected no error, got %v", err)
+		}
+
+		if s.BucketName != "bucket" || s.S3Client == nil {
+			t.Errorf("expected bucket and client set, got %+v", s)
+		}
+	})
 }

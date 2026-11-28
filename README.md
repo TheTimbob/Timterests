@@ -15,6 +15,8 @@ Tools and platforms utized for this project:
 These instructions will get you a copy of the project up and running on
 your local machine for development and testing purposes. See deployment for notes on how to deploy the project on a live system.
 
+Content is read from and written to S3, including in local dev. Copy `.env.example` to `.env`, set `AWS_BUCKET_NAME` and `AWS_REGION`, and make AWS credentials available through the usual chain (an `AWS_PROFILE`, env vars or a role). Point it at a dev bucket rather than production if you don't want local edits to go live. Tests don't need AWS: they run against an in-process S3 stub.
+
 ## MakeFile
 
 Run build make command with tests

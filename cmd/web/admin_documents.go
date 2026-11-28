@@ -212,10 +212,7 @@ func sortDocs(docs []DocumentInfo, sortBy, sortDir string) {
 
 // ListAllDocuments collects DocumentInfo from all content type directories.
 func ListAllDocuments(ctx context.Context, s storage.Storage) ([]DocumentInfo, error) {
-	source := "Local"
-	if s.UseS3 {
-		source = "S3"
-	}
+	source := "S3"
 
 	var docs []DocumentInfo
 
