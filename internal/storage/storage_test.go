@@ -1,6 +1,7 @@
 package storage_test
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -77,7 +78,7 @@ func TestStorage(t *testing.T) {
 		}
 	})
 
-	t.Run("write markdown document creates yaml and md files", func(t *testing.T) {
+	t.Run("render markdown document keeps body out of the metadata", func(t *testing.T) {
 		t.Parallel()
 
 		formData := map[string]any{
@@ -88,27 +89,17 @@ func TestStorage(t *testing.T) {
 			"tags":     []string{"test", "document"},
 		}
 
-		tempDir := t.TempDir()
-		yamlPath := tempDir + "/test-document.yaml"
-		mdPath := tempDir + "/test-document.md"
-
-		err := storage.WriteMarkdownDocument(yamlPath, mdPath, formData)
+		meta, _, err := storage.RenderMarkdownDocument(formData)
 		if err != nil {
 			t.Fatalf("Expected no error, got %v", err)
 		}
 
-		_, err = os.Stat(yamlPath)
-		if os.IsNotExist(err) {
-			t.Fatalf("YAML file was not created")
-		}
-
-		_, err = os.Stat(mdPath)
-		if os.IsNotExist(err) {
-			t.Fatalf("Markdown file was not created")
+		if strings.Contains(string(meta), "Test Body content.") {
+			t.Errorf("Expected body to be excluded from metadata, got: %s", meta)
 		}
 	})
 
-	t.Run("write and re-read yaml metadata", func(t *testing.T) {
+	t.Run("render and re-read yaml metadata", func(t *testing.T) {
 		t.Parallel()
 
 		formData := map[string]any{
@@ -118,24 +109,14 @@ func TestStorage(t *testing.T) {
 			"body":     "Body content here.",
 		}
 
-		tempDir := t.TempDir()
-		yamlPath := tempDir + "/round-trip.yaml"
-		mdPath := tempDir + "/round-trip.md"
-
-		err := storage.WriteMarkdownDocument(yamlPath, mdPath, formData)
+		meta, _, err := storage.RenderMarkdownDocument(formData)
 		if err != nil {
-			t.Fatalf("Expected no error writing, got %v", err)
+			t.Fatalf("Expected no error rendering, got %v", err)
 		}
-
-		file, err := os.Open(yamlPath)
-		if err != nil {
-			t.Fatalf("Expected no error opening yaml, got %v", err)
-		}
-		defer file.Close()
 
 		var doc model.Document
 
-		err = storage.DecodeFile(file, &doc)
+		err = storage.DecodeFile(bytes.NewReader(meta), &doc)
 		if err != nil {
 			t.Fatalf("Expected no error decoding, got %v", err)
 		}
@@ -149,7 +130,7 @@ func TestStorage(t *testing.T) {
 		}
 	})
 
-	t.Run("write and re-read markdown body", func(t *testing.T) {
+	t.Run("render markdown body", func(t *testing.T) {
 		t.Parallel()
 
 		formData := map[string]any{
@@ -158,18 +139,9 @@ func TestStorage(t *testing.T) {
 			"body":     "The actual body content.",
 		}
 
-		tempDir := t.TempDir()
-		yamlPath := tempDir + "/body-test.yaml"
-		mdPath := tempDir + "/body-test.md"
-
-		err := storage.WriteMarkdownDocument(yamlPath, mdPath, formData)
+		_, content, err := storage.RenderMarkdownDocument(formData)
 		if err != nil {
-			t.Fatalf("Expected no error writing, got %v", err)
-		}
-
-		content, err := os.ReadFile(mdPath)
-		if err != nil {
-			t.Fatalf("Expected no error reading md file, got %v", err)
+			t.Fatalf("Expected no error rendering, got %v", err)
 		}
 
 		if !strings.Contains(string(content), "The actual body content.") {
@@ -181,7 +153,7 @@ func TestStorage(t *testing.T) {
 		}
 	})
 
-	t.Run("write markdown document escapes html", func(t *testing.T) {
+	t.Run("render markdown document escapes html", func(t *testing.T) {
 		t.Parallel()
 
 		formData := map[string]any{
@@ -190,18 +162,9 @@ func TestStorage(t *testing.T) {
 			"body":     `<script>alert("body")</script>`,
 		}
 
-		tempDir := t.TempDir()
-		yamlPath := tempDir + "/escaped.yaml"
-		mdPath := tempDir + "/escaped.md"
-
-		err := storage.WriteMarkdownDocument(yamlPath, mdPath, formData)
+		_, content, err := storage.RenderMarkdownDocument(formData)
 		if err != nil {
-			t.Fatalf("Expected no error writing, got %v", err)
-		}
-
-		content, err := os.ReadFile(mdPath)
-		if err != nil {
-			t.Fatalf("Expected no error reading md file, got %v", err)
+			t.Fatalf("Expected no error rendering, got %v", err)
 		}
 
 		body := string(content)
@@ -578,6 +541,45 @@ func TestGetFileS3(t *testing.T) {
 	})
 }
 
+func TestWriteAndDeleteS3(t *testing.T) {
+	t.Parallel()
+
+	objects := map[string]string{}
+	s, dir := newStubS3Storage(t, objects)
+
+	err := s.WriteFile(t.Context(), "articles/new.yaml", []byte("title: New"))
+	if err != nil {
+		t.Fatalf("WriteFile error: %v", err)
+	}
+
+	err = s.WriteFile(t.Context(), "articles/new.md", []byte("# New"))
+	if err != nil {
+		t.Fatalf("WriteFile error: %v", err)
+	}
+
+	if objects["articles/new.yaml"] != "title: New" {
+		t.Errorf("expected yaml uploaded, got %q", objects["articles/new.yaml"])
+	}
+
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatalf("failed to read dir: %v", err)
+	}
+
+	if len(entries) != 0 {
+		t.Errorf("expected nothing written locally, found %d entries", len(entries))
+	}
+
+	err = s.DeleteDocument(t.Context(), "articles/new.yaml")
+	if err != nil {
+		t.Fatalf("DeleteDocument error: %v", err)
+	}
+
+	if len(objects) != 0 {
+		t.Errorf("expected both halves deleted, still have %v", objects)
+	}
+}
+
 // newStubS3Storage returns S3-mode storage backed by an in-memory S3 stub and the BaseDir it was given.
 func newStubS3Storage(t *testing.T, objects map[string]string) (*storage.Storage, string) {
 	t.Helper()
@@ -598,6 +600,12 @@ func newStubS3Storage(t *testing.T, objects map[string]string) (*storage.Storage
 			}
 
 			_, _ = w.Write([]byte(body))
+		case r.Method == http.MethodPut:
+			body, _ := io.ReadAll(r.Body)
+			objects[key] = string(body)
+		case r.Method == http.MethodDelete:
+			delete(objects, key)
+			w.WriteHeader(http.StatusNoContent)
 		default:
 			w.WriteHeader(http.StatusNotImplemented)
 		}

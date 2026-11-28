@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"path"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -103,7 +105,7 @@ func WriteDocumentHandler(w http.ResponseWriter, r *http.Request, s storage.Stor
 		return
 	}
 
-	formData, s3Upload, err := extractFormData(r)
+	formData, err := extractFormData(r)
 	if err != nil {
 		HandleError(w, r, apperrors.ParseFormFailed(err), "WriteDocumentHandler", "extractForm")
 
@@ -124,44 +126,42 @@ func WriteDocumentHandler(w http.ResponseWriter, r *http.Request, s storage.Stor
 		return
 	}
 
-	yamlFilename := docType + "/" + slug + ".yaml"
-	mdFilename := docType + "/" + slug + ".md"
-
-	yamlPath, err := storage.LocalPath(s.BaseDir, yamlFilename)
-	if err != nil {
-		HandleError(w, r, apperrors.BadRequest(err), "WriteDocumentHandler", "yamlPath")
+	if !slices.Contains(DocTypes(), docType) {
+		HandleError(w, r,
+			apperrors.BadRequest(fmt.Errorf("unknown document type %q", docType)),
+			"WriteDocumentHandler", "validateDocType")
 
 		return
 	}
 
-	mdPath, err := storage.LocalPath(s.BaseDir, mdFilename)
-	if err != nil {
-		HandleError(w, r, apperrors.BadRequest(err), "WriteDocumentHandler", "mdPath")
+	yamlKey := path.Clean(docType + "/" + slug + ".yaml")
+	mdKey := path.Clean(docType + "/" + slug + ".md")
+
+	if path.Dir(yamlKey) != docType {
+		HandleError(w, r, apperrors.BadRequest(errors.New("invalid document key")), "WriteDocumentHandler", "validateKey")
 
 		return
 	}
 
-	err = storage.WriteMarkdownDocument(yamlPath, mdPath, formData)
+	meta, body, err := storage.RenderMarkdownDocument(formData)
 	if err != nil {
-		HandleError(w, r, apperrors.StorageFailed(err), "WriteDocumentHandler", "writeDocument")
+		HandleError(w, r, apperrors.BadRequest(err), "WriteDocumentHandler", "renderDocument")
 
 		return
 	}
 
-	if s3Upload {
-		err = s.UploadFileToS3(r.Context(), yamlFilename)
-		if err != nil {
-			HandleError(w, r, apperrors.StorageFailed(err), "WriteDocumentHandler", "uploadYaml")
+	err = s.WriteFile(r.Context(), mdKey, body)
+	if err != nil {
+		HandleError(w, r, apperrors.StorageFailed(err), "WriteDocumentHandler", "writeMd")
 
-			return
-		}
+		return
+	}
 
-		err = s.UploadFileToS3(r.Context(), mdFilename)
-		if err != nil {
-			HandleError(w, r, apperrors.StorageFailed(err), "WriteDocumentHandler", "uploadMd")
+	err = s.WriteFile(r.Context(), yamlKey, meta)
+	if err != nil {
+		HandleError(w, r, apperrors.StorageFailed(err), "WriteDocumentHandler", "writeYaml")
 
-			return
-		}
+		return
 	}
 
 	http.Redirect(w, r, "/writer", http.StatusSeeOther)
@@ -190,7 +190,7 @@ func loadRawDoc[T any, PT interface {
 }
 
 // StripDocumentHeaders removes the "# Title\n## Subtitle\n\n" prefix that
-// WriteMarkdownDocument prepends, so the writer textarea shows only body content.
+// MarkdownBody prepends, so the writer textarea shows only body content.
 func StripDocumentHeaders(raw string) string {
 	lines := strings.SplitN(raw, "\n", 4)
 	if len(lines) >= 2 &&
@@ -244,14 +244,11 @@ func getTypeContentRaw(ctx context.Context, docType, key string, id int, s stora
 	}
 }
 
-func extractFormData(r *http.Request) (map[string]any, bool, error) {
+func extractFormData(r *http.Request) (map[string]any, error) {
 	err := r.ParseForm()
 	if err != nil {
-		return nil, false, fmt.Errorf("failed to parse form: %w", err)
+		return nil, fmt.Errorf("failed to parse form: %w", err)
 	}
-
-	s3Upload := r.FormValue("s3-upload") == "on"
-	delete(r.Form, "s3-upload")
 
 	formData := make(map[string]any)
 
@@ -268,7 +265,7 @@ func extractFormData(r *http.Request) (map[string]any, bool, error) {
 		}
 	}
 
-	return formData, s3Upload, nil
+	return formData, nil
 }
 
 func extractDocType(formData map[string]any) (string, error) {

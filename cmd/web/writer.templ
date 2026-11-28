@@ -22,10 +22,6 @@ templ WriterDisplay(data WriterFormData) {
 
 templ WriterFormContent(data WriterFormData) {
     <form id="writer-form" action="/write" method="post">
-        <div>
-            <label class="form-label" for="s3-upload">Upload to S3:</label>
-            <input type="checkbox" id="s3-upload" name="s3-upload">
-        </div>
         @DocumentTypeComponent(data.DocType)
         <div class="form-field">
             <label class="form-label" for="title">Title:</label>

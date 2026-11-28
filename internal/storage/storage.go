@@ -1,6 +1,7 @@
 package storage
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -27,7 +28,7 @@ var ErrNotFound = errors.New("not found")
 type Storage struct {
 	UseS3      bool
 	BucketName string
-	BaseDir    string // Directory for local storage, defaults to "storage"
+	BaseDir    string // Directory for local storage, defaults to "storage"; unused in S3 mode
 	S3Client   *s3.Client
 }
 
@@ -53,7 +54,7 @@ func NewStorage(ctx context.Context) (*Storage, error) {
 		return &Storage{
 			UseS3:      true,
 			BucketName: bucketName,
-			BaseDir:    "storage",
+			BaseDir:    "",
 			S3Client:   client,
 		}, nil
 	}
@@ -211,35 +212,6 @@ func CloseLogged(c io.Closer, key string) {
 	if err != nil {
 		log.Printf("failed to close %s: %v", key, err)
 	}
-}
-
-func (s *Storage) UploadFileToS3(ctx context.Context, objectKey string) error {
-	if !s.UseS3 {
-		return errors.New("storage is configured to be local, not configured to use S3")
-	}
-
-	fileName, err := LocalPath(s.BaseDir, objectKey)
-	if err != nil {
-		return fmt.Errorf("getting local path: %w", err)
-	}
-
-	// #nosec G304 -- fileName is validated by LocalPath to prevent path traversal
-	file, err := os.Open(fileName)
-	if err != nil {
-		return fmt.Errorf("failed to open file: %w", err)
-	}
-	defer file.Close()
-
-	_, err = s.S3Client.PutObject(ctx, &s3.PutObjectInput{
-		Bucket: aws.String(s.BucketName),
-		Key:    aws.String(objectKey),
-		Body:   file,
-	})
-	if err != nil {
-		return fmt.Errorf("failed to upload to S3: %w", err)
-	}
-
-	return nil
 }
 
 // GetPreparedFile retrieves a file and decodes it.
@@ -424,14 +396,24 @@ func (s *Storage) GetDocumentBodyRaw(ctx context.Context, yamlKey string) (strin
 	return string(content), nil
 }
 
-// WriteFile stores raw bytes at key, writing locally and, in S3 mode, uploading
-// as well. The local copy is written either way because that directory doubles
-// as the read cache — skipping it would leave the new file invisible until
-// something else pulled it down.
+// WriteFile stores raw bytes at key, straight to S3 in S3 mode or to the local directory otherwise.
 func (s *Storage) WriteFile(ctx context.Context, key string, content []byte) error {
 	path, err := LocalPath(s.BaseDir, key)
 	if err != nil {
 		return fmt.Errorf("getting local path: %w", err)
+	}
+
+	if s.UseS3 {
+		_, err = s.S3Client.PutObject(ctx, &s3.PutObjectInput{
+			Bucket: aws.String(s.BucketName),
+			Key:    aws.String(key),
+			Body:   bytes.NewReader(content),
+		})
+		if err != nil {
+			return fmt.Errorf("failed to upload %s: %w", key, err)
+		}
+
+		return nil
 	}
 
 	err = os.MkdirAll(filepath.Dir(path), 0750)
@@ -444,22 +426,11 @@ func (s *Storage) WriteFile(ctx context.Context, key string, content []byte) err
 		return fmt.Errorf("failed to write %s: %w", key, err)
 	}
 
-	if !s.UseS3 {
-		return nil
-	}
-
-	err = s.UploadFileToS3(ctx, key)
-	if err != nil {
-		return fmt.Errorf("failed to upload %s: %w", key, err)
-	}
-
 	return nil
 }
 
 // DeleteDocument removes both halves of a document — the .yaml metadata and the
-// .md body — in whichever storage mode is active. In S3 mode the local cache
-// copies are removed too, otherwise the deleted document keeps being served from
-// disk.
+// .md body — from whichever storage mode is active.
 //
 // A missing file is not an error: the goal is that the document is gone, and a
 // half-written document must still be removable.
@@ -467,14 +438,14 @@ func (s *Storage) DeleteDocument(ctx context.Context, yamlKey string) error {
 	mdKey := strings.TrimSuffix(yamlKey, ".yaml") + ".md"
 
 	for _, key := range []string{yamlKey, mdKey} {
+		var err error
+
 		if s.UseS3 {
-			err := s.deleteS3Object(ctx, key)
-			if err != nil {
-				return err
-			}
+			err = s.deleteS3Object(ctx, key)
+		} else {
+			err = s.deleteLocalFile(key)
 		}
 
-		err := s.deleteLocalFile(key)
 		if err != nil {
 			return err
 		}
@@ -542,16 +513,8 @@ func FormatFileSize(size int64) string {
 	return fmt.Sprintf("%.1f KB", float64(size)/1024)
 }
 
-// WriteMarkdownDocument writes a document as two separate files:
-// - yamlPath: YAML metadata file containing title, subtitle, tags, author, etc.
-// - mdPath: Markdown body file containing the document content.
-// The "body" key in formData is written to mdPath; all other keys are written as YAML to yamlPath.
-func WriteMarkdownDocument(yamlPath, mdPath string, formData map[string]any) error {
-	err := os.MkdirAll(filepath.Dir(yamlPath), 0750)
-	if err != nil {
-		return fmt.Errorf("failed to create directories for %s: %w", yamlPath, err)
-	}
-
+// RenderMarkdownDocument splits formData into YAML metadata and a Markdown body, the two halves of a document.
+func RenderMarkdownDocument(formData map[string]any) ([]byte, []byte, error) {
 	var body string
 
 	if bodyVal, exists := formData["body"]; exists {
@@ -559,7 +522,7 @@ func WriteMarkdownDocument(yamlPath, mdPath string, formData map[string]any) err
 
 		body, ok = bodyVal.(string)
 		if !ok {
-			return fmt.Errorf("WriteMarkdownDocument: body must be a string, got %T", bodyVal)
+			return nil, nil, fmt.Errorf("RenderMarkdownDocument: body must be a string, got %T", bodyVal)
 		}
 	}
 
@@ -570,42 +533,35 @@ func WriteMarkdownDocument(yamlPath, mdPath string, formData map[string]any) err
 		}
 	}
 
-	fm, err := yaml.Marshal(metaData)
+	meta, err := yaml.Marshal(metaData)
 	if err != nil {
-		return fmt.Errorf("failed to marshal metadata: %w", err)
+		return nil, nil, fmt.Errorf("failed to marshal metadata: %w", err)
 	}
-
-	// #nosec G304 -- yamlPath comes from internal code paths, validated by callers using LocalPath
-	yf, err := os.Create(yamlPath)
-	if err != nil {
-		return fmt.Errorf("failed to create yaml file: %w", err)
-	}
-	defer yf.Close()
-
-	_, err = yf.Write(fm)
-	if err != nil {
-		return fmt.Errorf("failed to write yaml file: %w", err)
-	}
-
-	// #nosec G304 -- mdPath comes from internal code paths, validated by callers using LocalPath
-	mf, err := os.Create(mdPath)
-	if err != nil {
-		return fmt.Errorf("failed to create markdown file: %w", err)
-	}
-	defer mf.Close()
 
 	title, _ := formData["title"].(string)
 	subtitle, _ := formData["subtitle"].(string)
 
+	md, err := MarkdownBody(title, subtitle, body)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	return meta, md, nil
+}
+
+// MarkdownBody renders a document body with its title and subtitle headings, escaping any HTML.
+func MarkdownBody(title, subtitle, body string) ([]byte, error) {
 	tmpl, err := template.New("").Parse("# {{.Title}}\n## {{.Subtitle}}\n\n{{.Body}}")
 	if err != nil {
-		return fmt.Errorf("failed to parse markdown template: %w", err)
+		return nil, fmt.Errorf("failed to parse markdown template: %w", err)
 	}
 
-	err = tmpl.Execute(mf, struct{ Title, Subtitle, Body string }{title, subtitle, body})
+	var buf bytes.Buffer
+
+	err = tmpl.Execute(&buf, struct{ Title, Subtitle, Body string }{title, subtitle, body})
 	if err != nil {
-		return fmt.Errorf("failed to write markdown file: %w", err)
+		return nil, fmt.Errorf("failed to render markdown: %w", err)
 	}
 
-	return nil
+	return buf.Bytes(), nil
 }
