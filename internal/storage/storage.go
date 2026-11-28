@@ -205,6 +205,14 @@ func (s *Storage) getS3Object(ctx context.Context, key string) (io.ReadCloser, e
 	return result.Body, nil
 }
 
+// closeLogged closes c and logs any error, for use in defer.
+func closeLogged(c io.Closer, key string) {
+	err := c.Close()
+	if err != nil {
+		log.Printf("failed to close %s: %v", key, err)
+	}
+}
+
 func (s *Storage) UploadFileToS3(ctx context.Context, objectKey string) error {
 	if !s.UseS3 {
 		return errors.New("storage is configured to be local, not configured to use S3")
@@ -240,7 +248,7 @@ func (s *Storage) GetPreparedFile(ctx context.Context, key string, document any)
 	if err != nil {
 		return err
 	}
-	defer file.Close()
+	defer closeLogged(file, key)
 
 	err = DecodeFile(file, document)
 	if err != nil {
@@ -268,7 +276,6 @@ func (s *Storage) GetFile(ctx context.Context, key string) (io.ReadCloser, error
 
 	// #nosec G304 -- localPath is validated by LocalPath to prevent path traversal
 	file, err := os.Open(localPath)
-
 	if err != nil {
 		return nil, fmt.Errorf("failed to open file: %w", err)
 	}
@@ -407,7 +414,7 @@ func (s *Storage) GetDocumentBodyRaw(ctx context.Context, yamlKey string) (strin
 	if err != nil {
 		return "", fmt.Errorf("failed to get body file %s: %w", mdKey, err)
 	}
-	defer file.Close()
+	defer closeLogged(file, mdKey)
 
 	content, err := io.ReadAll(file)
 	if err != nil {
@@ -511,7 +518,7 @@ func (s *Storage) GetDocumentBody(ctx context.Context, yamlKey string) (string, 
 	if err != nil {
 		return "", fmt.Errorf("failed to get body file %s: %w", mdKey, err)
 	}
-	defer file.Close()
+	defer closeLogged(file, mdKey)
 
 	content, err := io.ReadAll(file)
 	if err != nil {

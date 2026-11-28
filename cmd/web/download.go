@@ -54,7 +54,13 @@ func DownloadDocumentHandler(w http.ResponseWriter, r *http.Request, s storage.S
 
 		return
 	}
-	defer file.Close()
+
+	defer func() {
+		closeErr := file.Close()
+		if closeErr != nil {
+			log.Printf("DownloadDocumentHandler: failed to close %s: %v", key, closeErr)
+		}
+	}()
 
 	fileName := filepath.Base(key)
 
