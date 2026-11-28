@@ -70,3 +70,9 @@ Clean up binary from the last build:
 ```bash
 make clean
 ```
+
+Regenerate the architecture diagrams in `docs/architecture/` (needs Graphviz and uv):
+
+```bash
+make diagrams
+```
