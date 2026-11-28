@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"timterests/cmd/web"
-	"timterests/internal/storage"
+	"timterests/internal/storage/storagetest"
 )
 
 func TestImageHandler(t *testing.T) {
@@ -28,7 +28,7 @@ func TestImageHandler(t *testing.T) {
 		}
 	}
 
-	s := storage.Storage{UseS3: false, BaseDir: base}
+	s := *storagetest.New(t, base)
 
 	tests := []struct {
 		path string

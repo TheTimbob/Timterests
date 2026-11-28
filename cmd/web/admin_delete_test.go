@@ -12,13 +12,13 @@ import (
 
 	"timterests/cmd/web"
 	"timterests/internal/storage"
+	"timterests/internal/storage/storagetest"
 )
 
 // seedDocument writes a yaml/md pair into a throwaway storage dir so a delete
 // test never touches the real testdata fixtures.
-func seedDocument(t *testing.T, slug string) *storage.Storage {
+func seedDocument(t *testing.T, slug string) (*storage.Storage, string) {
 	t.Helper()
-	t.Setenv("USE_S3", "false")
 
 	base := t.TempDir()
 	dir := filepath.Join(base, "articles")
@@ -37,7 +37,7 @@ func seedDocument(t *testing.T, slug string) *storage.Storage {
 		}
 	}
 
-	return &storage.Storage{UseS3: false, BaseDir: base}
+	return storagetest.New(t, base), base
 }
 
 func deleteRequest(t *testing.T, key string) *http.Request {
@@ -68,7 +68,7 @@ func TestDeleteDocumentHandler(t *testing.T) {
 	a, addAuthCookie := testAuthentication(t)
 
 	t.Run("removes both the yaml and md halves", func(t *testing.T) {
-		s := seedDocument(t, "doomed")
+		s, base := seedDocument(t, "doomed")
 
 		req := deleteRequest(t, "articles/doomed.yaml")
 		addAuthCookie(req)
@@ -76,7 +76,7 @@ func TestDeleteDocumentHandler(t *testing.T) {
 		web.DeleteDocumentHandler(httptest.NewRecorder(), req, *s, a)
 
 		for _, ext := range []string{".yaml", ".md"} {
-			path := filepath.Join(s.BaseDir, "articles", "doomed"+ext)
+			path := filepath.Join(base, "articles", "doomed"+ext)
 
 			_, err := os.Stat(path)
 			if !os.IsNotExist(err) {
@@ -87,7 +87,7 @@ func TestDeleteDocumentHandler(t *testing.T) {
 
 	// Deleting must not be reachable by a link, prefetch or stray GET.
 	t.Run("rejects GET", func(t *testing.T) {
-		s := seedDocument(t, "safe")
+		s, base := seedDocument(t, "safe")
 
 		req := httptest.NewRequestWithContext(
 			context.Background(), http.MethodGet,
@@ -98,13 +98,13 @@ func TestDeleteDocumentHandler(t *testing.T) {
 		web.DeleteDocumentHandler(httptest.NewRecorder(), req, *s, a)
 
 		requireExists(t,
-			filepath.Join(s.BaseDir, "articles", "safe.yaml"),
+			filepath.Join(base, "articles", "safe.yaml"),
 			"a GET must not delete anything",
 		)
 	})
 
 	t.Run("redirects to login when unauthenticated", func(t *testing.T) {
-		s := seedDocument(t, "protected")
+		s, base := seedDocument(t, "protected")
 
 		rec := httptest.NewRecorder()
 		web.DeleteDocumentHandler(rec, deleteRequest(t, "articles/protected.yaml"), *s, a)
@@ -114,7 +114,7 @@ func TestDeleteDocumentHandler(t *testing.T) {
 		}
 
 		requireExists(t,
-			filepath.Join(s.BaseDir, "articles", "protected.yaml"),
+			filepath.Join(base, "articles", "protected.yaml"),
 			"an unauthenticated request must not delete anything",
 		)
 	})
@@ -129,7 +129,7 @@ func TestDeleteDocumentHandler(t *testing.T) {
 			"articles/notyaml.txt",
 			"",
 		} {
-			s := seedDocument(t, "bystander")
+			s, base := seedDocument(t, "bystander")
 
 			rec := httptest.NewRecorder()
 			req := deleteRequest(t, key)
@@ -142,7 +142,7 @@ func TestDeleteDocumentHandler(t *testing.T) {
 			}
 
 			requireExists(t,
-				filepath.Join(s.BaseDir, "articles", "bystander.yaml"),
+				filepath.Join(base, "articles", "bystander.yaml"),
 				"key "+key+" deleted an unrelated document",
 			)
 		}
@@ -151,8 +151,6 @@ func TestDeleteDocumentHandler(t *testing.T) {
 
 // A half-written document — yaml present, md missing — must still be removable.
 func TestDeleteDocumentToleratesMissingHalf(t *testing.T) {
-	t.Setenv("USE_S3", "false")
-
 	base := t.TempDir()
 	dir := filepath.Join(base, "articles")
 
@@ -168,7 +166,7 @@ func TestDeleteDocumentToleratesMissingHalf(t *testing.T) {
 		t.Fatalf("failed to write yaml: %v", err)
 	}
 
-	s := &storage.Storage{UseS3: false, BaseDir: base}
+	s := storagetest.New(t, base)
 
 	err = s.DeleteDocument(context.Background(), "articles/orphan.yaml")
 	if err != nil {

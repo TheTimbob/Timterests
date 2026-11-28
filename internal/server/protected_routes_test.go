@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"timterests/internal/server"
+	"timterests/internal/storage/storagetest"
 )
 
 // protectedRoutes are the paths that must never serve content to a signed-out
@@ -30,14 +31,11 @@ func protectedRoutes() []string {
 func newTestServer(t *testing.T) http.Handler {
 	t.Helper()
 
-	// No working-directory isolation here: NewServer resolves the storage
-	// directory from the project root, which an empty temp dir does not have.
 	t.Setenv("PORT", "18082")
-	t.Setenv("USE_S3", "false")
 	t.Setenv("SESSION_NAME", "test-session")
 	t.Setenv("SESSION_KEY", "test-signing-key-at-least-32-chars!!")
 
-	return server.NewServer().Handler
+	return server.NewServerWithStorage(storagetest.New(t, "../../storage/testdata")).Handler
 }
 
 func TestProtectedRoutesRedirectWhenSignedOut(t *testing.T) {

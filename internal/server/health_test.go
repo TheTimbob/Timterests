@@ -4,21 +4,18 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
-	"path/filepath"
 	"testing"
 
 	"timterests/internal/server"
 	"timterests/internal/storage"
+	"timterests/internal/storage/storagetest"
 )
 
 func TestHealthHandlerOK(t *testing.T) {
 	isolateWorkingDir(t)
 
 	s := &server.Server{
-		Storage: &storage.Storage{
-			UseS3:   false,
-			BaseDir: t.TempDir(),
-		},
+		Storage: storagetest.New(t, t.TempDir()),
 	}
 
 	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/health", nil)
@@ -59,10 +56,7 @@ func TestHealthHandlerDegraded(t *testing.T) {
 	t.Chdir(t.TempDir())
 
 	s := &server.Server{
-		Storage: &storage.Storage{
-			UseS3:   false,
-			BaseDir: filepath.Join(t.TempDir(), "does-not-exist"),
-		},
+		Storage: unreachableStorage(t),
 	}
 
 	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/health", nil)
@@ -84,4 +78,14 @@ func TestHealthHandlerDegraded(t *testing.T) {
 	if result["status"] != "degraded" {
 		t.Errorf("expected status 'degraded', got %q", result["status"])
 	}
+}
+
+// unreachableStorage returns stub storage pointed at a bucket the stub does not have, so HeadBucket fails.
+func unreachableStorage(t *testing.T) *storage.Storage {
+	t.Helper()
+
+	s := storagetest.New(t, t.TempDir())
+	s.BucketName = "missing"
+
+	return s
 }

@@ -13,6 +13,7 @@ import (
 
 	"timterests/cmd/web"
 	"timterests/internal/storage"
+	"timterests/internal/storage/storagetest"
 )
 
 // uploadRequest builds a multipart POST carrying the given file parts.
@@ -55,11 +56,12 @@ func uploadRequest(t *testing.T, docType string, parts map[string]string) *http.
 	return req
 }
 
-func uploadStorage(t *testing.T) *storage.Storage {
+func uploadStorage(t *testing.T) (*storage.Storage, string) {
 	t.Helper()
-	t.Setenv("USE_S3", "false")
 
-	return &storage.Storage{UseS3: false, BaseDir: t.TempDir()}
+	dir := t.TempDir()
+
+	return storagetest.New(t, dir), dir
 }
 
 func TestUploadDocumentHandler(t *testing.T) {
@@ -69,7 +71,7 @@ func TestUploadDocumentHandler(t *testing.T) {
 	validMD := "post.md|# A Post\n\nBody.\n"
 
 	t.Run("writes both files when valid", func(t *testing.T) {
-		s := uploadStorage(t)
+		s, dir := uploadStorage(t)
 
 		req := uploadRequest(t, "articles", map[string]string{
 			"yaml-file": validYAML,
@@ -81,7 +83,7 @@ func TestUploadDocumentHandler(t *testing.T) {
 		web.UploadDocumentHandler(rec, req, *s, a)
 
 		for _, name := range []string{"post.yaml", "post.md"} {
-			path := filepath.Join(s.BaseDir, "articles", name)
+			path := filepath.Join(dir, "articles", name)
 
 			_, err := os.Stat(path)
 			if err != nil {
@@ -93,7 +95,7 @@ func TestUploadDocumentHandler(t *testing.T) {
 	// Validation must run before anything is written, so a rejected document
 	// never lands half-uploaded.
 	t.Run("rejects metadata missing a required field", func(t *testing.T) {
-		s := uploadStorage(t)
+		s, dir := uploadStorage(t)
 
 		req := uploadRequest(t, "articles", map[string]string{
 			"yaml-file": "post.yaml|title: No Date\n",
@@ -108,14 +110,14 @@ func TestUploadDocumentHandler(t *testing.T) {
 			t.Error("expected the response to name the missing field")
 		}
 
-		_, err := os.Stat(filepath.Join(s.BaseDir, "articles", "post.yaml"))
+		_, err := os.Stat(filepath.Join(dir, "articles", "post.yaml"))
 		if !os.IsNotExist(err) {
 			t.Error("nothing should be written when validation fails")
 		}
 	})
 
 	t.Run("rejects mismatched filenames", func(t *testing.T) {
-		s := uploadStorage(t)
+		s, _ := uploadStorage(t)
 
 		req := uploadRequest(t, "articles", map[string]string{
 			"yaml-file": validYAML,
@@ -132,7 +134,7 @@ func TestUploadDocumentHandler(t *testing.T) {
 	})
 
 	t.Run("rejects the wrong extension", func(t *testing.T) {
-		s := uploadStorage(t)
+		s, _ := uploadStorage(t)
 
 		req := uploadRequest(t, "articles", map[string]string{
 			"yaml-file": "post.txt|title: A Post\ndate: 2026-01-01\n",
@@ -149,7 +151,7 @@ func TestUploadDocumentHandler(t *testing.T) {
 	})
 
 	t.Run("rejects an unknown document type", func(t *testing.T) {
-		s := uploadStorage(t)
+		s, _ := uploadStorage(t)
 
 		req := uploadRequest(t, "nonsense", map[string]string{
 			"yaml-file": validYAML,
@@ -167,7 +169,7 @@ func TestUploadDocumentHandler(t *testing.T) {
 
 	// A traversal attempt in the filename must not escape the content directory.
 	t.Run("strips directories from the filename", func(t *testing.T) {
-		s := uploadStorage(t)
+		s, dir := uploadStorage(t)
 
 		req := uploadRequest(t, "articles", map[string]string{
 			"yaml-file": "../../evil.yaml|title: Evil\ndate: 2026-01-01\n",
@@ -178,19 +180,19 @@ func TestUploadDocumentHandler(t *testing.T) {
 		rec := httptest.NewRecorder()
 		web.UploadDocumentHandler(rec, req, *s, a)
 
-		_, err := os.Stat(filepath.Join(s.BaseDir, "articles", "evil.yaml"))
+		_, err := os.Stat(filepath.Join(dir, "articles", "evil.yaml"))
 		if err != nil {
 			t.Error("expected the file to land inside the content directory")
 		}
 
-		_, err = os.Stat(filepath.Join(filepath.Dir(s.BaseDir), "evil.yaml"))
+		_, err = os.Stat(filepath.Join(filepath.Dir(dir), "evil.yaml"))
 		if !os.IsNotExist(err) {
 			t.Error("the upload escaped the content directory")
 		}
 	})
 
 	t.Run("redirects to login when unauthenticated", func(t *testing.T) {
-		s := uploadStorage(t)
+		s, _ := uploadStorage(t)
 
 		rec := httptest.NewRecorder()
 		req := uploadRequest(t, "articles", map[string]string{
@@ -208,7 +210,7 @@ func TestUploadDocumentHandler(t *testing.T) {
 	// A body large enough to arrive in several reads must be stored whole. A
 	// single Read call would return only the first chunk and silently truncate.
 	t.Run("stores a large body without truncating", func(t *testing.T) {
-		s := uploadStorage(t)
+		s, dir := uploadStorage(t)
 
 		body := "# Big\n\n" + strings.Repeat("word ", 40000)
 
@@ -221,7 +223,7 @@ func TestUploadDocumentHandler(t *testing.T) {
 		rec := httptest.NewRecorder()
 		web.UploadDocumentHandler(rec, req, *s, a)
 
-		written, err := os.ReadFile(filepath.Join(s.BaseDir, "articles", "post.md"))
+		written, err := os.ReadFile(filepath.Join(dir, "articles", "post.md"))
 		if err != nil {
 			t.Fatalf("expected the body to be written: %v", err)
 		}
