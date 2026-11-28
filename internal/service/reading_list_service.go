@@ -63,7 +63,7 @@ func ListBooks(ctx context.Context, s storage.Storage, tag string) ([]model.Read
 }
 
 // GetBook retrieves a single book by its storage key and numeric ID,
-// including downloading and resolving its associated cover image.
+// including resolving its associated cover image.
 func GetBook(ctx context.Context, s storage.Storage, key string, id int) (*model.ReadingList, error) {
 	book, err := getDoc[model.ReadingList](ctx, s, key, id)
 	if err != nil {
@@ -71,10 +71,8 @@ func GetBook(ctx context.Context, s storage.Storage, key string, id int) (*model
 	}
 
 	if book.Image != "" {
-		imagePath, err := s.GetImage(ctx, book.Image)
+		imagePath, err := s.GetImage(book.Image)
 		if err != nil {
-			log.Printf("Failed to download image: %v", err)
-
 			return nil, fmt.Errorf("failed to resolve image %q: %w", book.Image, err)
 		}
 

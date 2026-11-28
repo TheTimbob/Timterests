@@ -3,6 +3,7 @@ package web
 import (
 	"errors"
 	"html/template"
+	"io"
 	"log"
 	"net/http"
 	"os"
@@ -33,28 +34,38 @@ func DownloadDocumentHandler(w http.ResponseWriter, r *http.Request, s storage.S
 		key = base + ".md"
 	}
 
-	localPath, err := storage.LocalPath(s.BaseDir, key)
-	if err != nil {
-		HandleError(w, r, apperrors.BadRequest(err), "DownloadDocumentHandler", "localPath")
+	if !filepath.IsLocal(key) {
+		HandleError(w, r,
+			apperrors.BadRequest(errors.New("invalid document key")),
+			"DownloadDocumentHandler", "validateKey")
 
 		return
 	}
 
-	if s.UseS3 {
-		err := s.DownloadS3File(r.Context(), key)
-		if err != nil {
-			HandleError(w, r, apperrors.StorageFailed(err), "DownloadDocumentHandler", "downloadS3")
+	file, err := s.GetFile(r.Context(), key)
+	if errors.Is(err, storage.ErrNotFound) {
+		HandleError(w, r, apperrors.NotFound(err), "DownloadDocumentHandler", "getFile")
 
-			return
-		}
+		return
 	}
+
+	if err != nil {
+		HandleError(w, r, apperrors.StorageFailed(err), "DownloadDocumentHandler", "getFile")
+
+		return
+	}
+
+	defer storage.CloseLogged(file, key)
 
 	fileName := filepath.Base(key)
 
 	w.Header().Set("Content-Disposition", "attachment; filename=\""+fileName+"\"")
 	w.Header().Set("Content-Type", "text/markdown")
 
-	http.ServeFile(w, r, localPath)
+	_, err = io.Copy(w, file)
+	if err != nil {
+		log.Printf("DownloadDocumentHandler: failed to write response: %v", err)
+	}
 }
 
 func DownloadNewDocumentHandler(w http.ResponseWriter, r *http.Request, a *auth.Auth) {

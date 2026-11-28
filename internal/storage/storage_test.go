@@ -3,12 +3,20 @@ package storage_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"io"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"testing/fstest"
 	"time"
+
+	"github.com/aws/aws-sdk-go-v2/aws"
+	"github.com/aws/aws-sdk-go-v2/credentials"
+	"github.com/aws/aws-sdk-go-v2/service/s3"
 
 	"timterests/internal/model"
 	"timterests/internal/storage"
@@ -502,7 +510,7 @@ func TestGetFileLocal(t *testing.T) {
 		}
 		defer file.Close()
 
-		content, err := os.ReadFile(file.Name())
+		content, err := io.ReadAll(file)
 		if err != nil {
 			t.Fatalf("failed to read file: %v", err)
 		}
@@ -512,27 +520,111 @@ func TestGetFileLocal(t *testing.T) {
 		}
 	})
 
-	t.Run("returns error for nonexistent file", func(t *testing.T) {
+	t.Run("returns ErrNotFound for nonexistent file", func(t *testing.T) {
 		t.Parallel()
 
 		s := &storage.Storage{UseS3: false, BaseDir: t.TempDir()}
 
 		_, err := s.GetFile(context.Background(), "articles/missing.yaml")
-		if err == nil {
-			t.Error("expected error for nonexistent file")
+		if !errors.Is(err, storage.ErrNotFound) {
+			t.Errorf("expected ErrNotFound, got %v", err)
 		}
 	})
+}
+
+func TestGetFileS3(t *testing.T) {
+	t.Parallel()
+
+	s, dir := newStubS3Storage(t, map[string]string{"articles/test.yaml": "title: From S3"})
+
+	t.Run("streams the object without writing to disk", func(t *testing.T) {
+		file, err := s.GetFile(t.Context(), "articles/test.yaml")
+		if err != nil {
+			t.Fatalf("GetFile error: %v", err)
+		}
+		defer file.Close()
+
+		content, err := io.ReadAll(file)
+		if err != nil {
+			t.Fatalf("failed to read body: %v", err)
+		}
+
+		if string(content) != "title: From S3" {
+			t.Errorf("expected S3 content, got %q", string(content))
+		}
+
+		entries, err := os.ReadDir(dir)
+		if err != nil {
+			t.Fatalf("failed to read dir: %v", err)
+		}
+
+		if len(entries) != 0 {
+			t.Errorf("expected nothing written locally, found %d entries", len(entries))
+		}
+	})
+
+	t.Run("returns ErrNotFound for a missing key", func(t *testing.T) {
+		_, err := s.GetFile(t.Context(), "articles/missing.yaml")
+		if !errors.Is(err, storage.ErrNotFound) {
+			t.Errorf("expected ErrNotFound, got %v", err)
+		}
+	})
+
+	t.Run("health uses HeadBucket", func(t *testing.T) {
+		result := s.Health()
+		if !result.Healthy() {
+			t.Errorf("expected healthy, got %+v", result)
+		}
+	})
+}
+
+// newStubS3Storage returns S3-mode storage backed by an in-memory S3 stub and the BaseDir it was given.
+func newStubS3Storage(t *testing.T, objects map[string]string) (*storage.Storage, string) {
+	t.Helper()
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		key := strings.TrimPrefix(r.URL.Path, "/bucket/")
+
+		switch {
+		case r.Method == http.MethodHead && r.URL.Path == "/bucket":
+			w.WriteHeader(http.StatusOK)
+		case r.Method == http.MethodGet:
+			body, ok := objects[key]
+			if !ok {
+				w.WriteHeader(http.StatusNotFound)
+				_, _ = w.Write([]byte(`<Error><Code>NoSuchKey</Code></Error>`))
+
+				return
+			}
+
+			_, _ = w.Write([]byte(body))
+		default:
+			w.WriteHeader(http.StatusNotImplemented)
+		}
+	}))
+	t.Cleanup(srv.Close)
+
+	client := s3.New(s3.Options{
+		Region:       "us-east-2",
+		BaseEndpoint: aws.String(srv.URL),
+		UsePathStyle: true,
+		Credentials:  credentials.NewStaticCredentialsProvider("key", "secret", ""),
+	})
+
+	dir := t.TempDir()
+
+	return &storage.Storage{UseS3: true, BucketName: "bucket", BaseDir: dir, S3Client: client}, dir
 }
 
 func TestGetImage(t *testing.T) {
 	t.Parallel()
 
-	t.Run("local mode returns web path", func(t *testing.T) {
+	t.Run("returns web path", func(t *testing.T) {
 		t.Parallel()
 
 		s := &storage.Storage{UseS3: false, BaseDir: t.TempDir()}
 
-		result, err := s.GetImage(context.Background(), "images/photo.jpg")
+		result, err := s.GetImage("images/photo.jpg")
 		if err != nil {
 			t.Fatalf("expected no error, got %v", err)
 		}
@@ -548,22 +640,11 @@ func TestGetImage(t *testing.T) {
 
 		s := &storage.Storage{UseS3: false, BaseDir: t.TempDir()}
 
-		_, err := s.GetImage(context.Background(), "../etc/passwd")
+		_, err := s.GetImage("../etc/passwd")
 		if err == nil {
 			t.Error("expected error for path traversal, got nil")
 		}
 	})
-}
-
-func TestDownloadS3FileLocalMode(t *testing.T) {
-	t.Parallel()
-
-	s := &storage.Storage{UseS3: false, BaseDir: t.TempDir()}
-
-	err := s.DownloadS3File(context.Background(), "articles/test.yaml")
-	if err != nil {
-		t.Errorf("expected no error in local mode, got %v", err)
-	}
 }
 
 func TestGetPreparedFile(t *testing.T) {
