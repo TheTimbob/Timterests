@@ -299,8 +299,8 @@ func TestListObjects(t *testing.T) {
 	t.Run("lists files sorted by modified date descending", func(t *testing.T) {
 		t.Parallel()
 
-		baseDir := t.TempDir()
-		subDir := filepath.Join(baseDir, "articles")
+		bucketDir := t.TempDir()
+		subDir := filepath.Join(bucketDir, "articles")
 
 		err := os.MkdirAll(subDir, 0750)
 		if err != nil {
@@ -327,7 +327,7 @@ func TestListObjects(t *testing.T) {
 			t.Fatalf("failed to set mod time for bravo: %v", err)
 		}
 
-		s := storagetest.New(t, baseDir)
+		s := storagetest.New(t, bucketDir)
 
 		objects, err := s.ListObjects(context.Background(), "articles")
 		if err != nil {
@@ -347,8 +347,8 @@ func TestListObjects(t *testing.T) {
 	t.Run("ignores empty folders", func(t *testing.T) {
 		t.Parallel()
 
-		baseDir := t.TempDir()
-		subDir := filepath.Join(baseDir, "projects")
+		bucketDir := t.TempDir()
+		subDir := filepath.Join(bucketDir, "projects")
 
 		err := os.MkdirAll(filepath.Join(subDir, "nested"), 0750)
 		if err != nil {
@@ -360,7 +360,7 @@ func TestListObjects(t *testing.T) {
 			t.Fatalf("failed to write file: %v", err)
 		}
 
-		s := storagetest.New(t, baseDir)
+		s := storagetest.New(t, bucketDir)
 
 		objects, err := s.ListObjects(context.Background(), "projects")
 		if err != nil {
@@ -394,8 +394,8 @@ func TestGetFile(t *testing.T) {
 	t.Run("reads an existing object", func(t *testing.T) {
 		t.Parallel()
 
-		baseDir := t.TempDir()
-		articlesDir := filepath.Join(baseDir, "articles")
+		bucketDir := t.TempDir()
+		articlesDir := filepath.Join(bucketDir, "articles")
 
 		err := os.MkdirAll(articlesDir, 0750)
 		if err != nil {
@@ -407,7 +407,7 @@ func TestGetFile(t *testing.T) {
 			t.Fatalf("failed to write file: %v", err)
 		}
 
-		s := storagetest.New(t, baseDir)
+		s := storagetest.New(t, bucketDir)
 
 		file, err := s.GetFile(context.Background(), "articles/test.yaml")
 		if err != nil {
@@ -505,8 +505,8 @@ func TestGetImage(t *testing.T) {
 func TestGetPreparedFile(t *testing.T) {
 	t.Parallel()
 
-	baseDir := t.TempDir()
-	articlesDir := filepath.Join(baseDir, "articles")
+	bucketDir := t.TempDir()
+	articlesDir := filepath.Join(bucketDir, "articles")
 
 	err := os.MkdirAll(articlesDir, 0750)
 	if err != nil {
@@ -520,7 +520,7 @@ func TestGetPreparedFile(t *testing.T) {
 		t.Fatalf("failed to write yaml: %v", err)
 	}
 
-	s := storagetest.New(t, baseDir)
+	s := storagetest.New(t, bucketDir)
 
 	t.Run("GetPreparedFile decodes yaml", func(t *testing.T) {
 		t.Parallel()
@@ -541,8 +541,8 @@ func TestGetPreparedFile(t *testing.T) {
 func TestGetDocumentBody(t *testing.T) {
 	t.Parallel()
 
-	baseDir := t.TempDir()
-	articlesDir := filepath.Join(baseDir, "articles")
+	bucketDir := t.TempDir()
+	articlesDir := filepath.Join(bucketDir, "articles")
 
 	err := os.MkdirAll(articlesDir, 0750)
 	if err != nil {
@@ -556,7 +556,7 @@ func TestGetDocumentBody(t *testing.T) {
 		t.Fatalf("failed to write md file: %v", err)
 	}
 
-	s := storagetest.New(t, baseDir)
+	s := storagetest.New(t, bucketDir)
 
 	t.Run("GetDocumentBodyRaw returns raw markdown", func(t *testing.T) {
 		t.Parallel()
