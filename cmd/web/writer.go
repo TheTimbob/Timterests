@@ -127,7 +127,9 @@ func WriteDocumentHandler(w http.ResponseWriter, r *http.Request, s storage.Stor
 	}
 
 	if !slices.Contains(DocTypes(), docType) {
-		HandleError(w, r, apperrors.BadRequest(fmt.Errorf("unknown document type %q", docType)), "WriteDocumentHandler", "validateDocType")
+		HandleError(w, r,
+			apperrors.BadRequest(fmt.Errorf("unknown document type %q", docType)),
+			"WriteDocumentHandler", "validateDocType")
 
 		return
 	}

@@ -104,6 +104,7 @@ func DownloadNewDocumentHandler(w http.ResponseWriter, r *http.Request, a *auth.
 	w.Header().Set("Content-Disposition", "attachment; filename=\""+downloadFilename+"\"")
 	w.Header().Set("Content-Type", "text/markdown")
 
+	//nolint:gosec // served as a text/markdown attachment, never rendered as HTML
 	_, err = w.Write(content)
 	if err != nil {
 		log.Printf("DownloadNewDocumentHandler: failed to write response: %v", err)
