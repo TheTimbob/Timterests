@@ -66,7 +66,7 @@ func ListProjects(ctx context.Context, s storage.Storage, tag string) ([]model.P
 }
 
 // GetProject retrieves a single project by its storage key and numeric ID,
-// including downloading and resolving its associated image.
+// including resolving its associated image.
 func GetProject(ctx context.Context, s storage.Storage, key string, id int) (*model.Project, error) {
 	project, err := getDoc[model.Project](ctx, s, key, id)
 	if err != nil {
@@ -74,10 +74,8 @@ func GetProject(ctx context.Context, s storage.Storage, key string, id int) (*mo
 	}
 
 	if project.Image != "" {
-		imagePath, err := s.GetImage(ctx, project.Image)
+		imagePath, err := s.GetImage(project.Image)
 		if err != nil {
-			log.Printf("Failed to download image: %v", err)
-
 			return nil, fmt.Errorf("failed to resolve image %q: %w", project.Image, err)
 		}
 

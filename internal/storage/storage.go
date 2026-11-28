@@ -20,6 +20,9 @@ import (
 	"gopkg.in/yaml.v2"
 )
 
+// ErrNotFound is returned when a requested key does not exist.
+var ErrNotFound = errors.New("not found")
+
 // Storage provides storage operations with support for S3 and local filesystem.
 type Storage struct {
 	UseS3      bool
@@ -34,26 +37,6 @@ func NewStorage(ctx context.Context) (*Storage, error) {
 	useS3 := os.Getenv("USE_S3") == "true"
 	bucketName := os.Getenv("AWS_BUCKET_NAME")
 	region := os.Getenv("AWS_REGION")
-
-	var baseDir string
-
-	// Find project root by looking for go.mod
-	projectRoot, err := findProjectRoot()
-	if err != nil {
-		return nil, fmt.Errorf("failed to find project root: %w", err)
-	}
-
-	baseDir = filepath.Join(projectRoot, "storage")
-
-	// Verify storage directory exists
-	_, err = os.Stat(baseDir)
-	if err != nil {
-		if os.IsNotExist(err) {
-			return nil, fmt.Errorf("storage directory not found at %s", baseDir)
-		}
-
-		return nil, fmt.Errorf("failed to check storage directory: %w", err)
-	}
 
 	if useS3 {
 		if bucketName == "" || region == "" {
@@ -70,9 +53,27 @@ func NewStorage(ctx context.Context) (*Storage, error) {
 		return &Storage{
 			UseS3:      true,
 			BucketName: bucketName,
-			BaseDir:    baseDir,
+			BaseDir:    "storage",
 			S3Client:   client,
 		}, nil
+	}
+
+	// Find project root by looking for go.mod
+	projectRoot, err := findProjectRoot()
+	if err != nil {
+		return nil, fmt.Errorf("failed to find project root: %w", err)
+	}
+
+	baseDir := filepath.Join(projectRoot, "storage")
+
+	// Verify storage directory exists
+	_, err = os.Stat(baseDir)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return nil, fmt.Errorf("storage directory not found at %s", baseDir)
+		}
+
+		return nil, fmt.Errorf("failed to check storage directory: %w", err)
 	}
 
 	return &Storage{
@@ -186,60 +187,22 @@ func (s *Storage) listLocalObjects(prefix string) ([]types.Object, error) {
 	return objects, nil
 }
 
-// DownloadS3File downloads a file from S3 to local storage.
-func (s *Storage) DownloadS3File(ctx context.Context, objectKey string) error {
-	if !s.UseS3 {
-		// In local mode, no action needed as files are already local
-		return nil
-	}
-
+// getS3Object streams an object's body straight from S3.
+func (s *Storage) getS3Object(ctx context.Context, key string) (io.ReadCloser, error) {
 	result, err := s.S3Client.GetObject(ctx, &s3.GetObjectInput{
 		Bucket: aws.String(s.BucketName),
-		Key:    aws.String(objectKey),
+		Key:    aws.String(key),
 	})
 	if err != nil {
 		var noKey *types.NoSuchKey
 		if errors.As(err, &noKey) {
-			log.Printf("Can't get object %s from bucket %s. No such key exists.\n", objectKey, s.BucketName)
-
-			err = noKey
-		} else {
-			log.Printf("Couldn't get object %v:%v. Here's why: %v\n", s.BucketName, objectKey, err)
+			return nil, fmt.Errorf("%w: %s", ErrNotFound, key)
 		}
 
-		return err
+		return nil, fmt.Errorf("getting %s from S3: %w", key, err)
 	}
 
-	defer func() {
-		err := result.Body.Close()
-		if err != nil {
-			log.Printf("Failed to close S3 object body: %v", err)
-		}
-	}()
-
-	fileName, err := LocalPath(s.BaseDir, objectKey)
-	if err != nil {
-		return fmt.Errorf("getting local path: %w", err)
-	}
-
-	err = os.MkdirAll(filepath.Dir(fileName), 0750)
-	if err != nil {
-		return fmt.Errorf("failed to create directory: %w", err)
-	}
-
-	// #nosec G304 -- fileName is validated by LocalPath to prevent path traversal
-	file, err := os.Create(fileName)
-	if err != nil {
-		return fmt.Errorf("failed to create file: %w", err)
-	}
-	defer file.Close()
-
-	_, err = io.Copy(file, result.Body)
-	if err != nil {
-		return fmt.Errorf("failed to write to file: %w", err)
-	}
-
-	return nil
+	return result.Body, nil
 }
 
 func (s *Storage) UploadFileToS3(ctx context.Context, objectKey string) error {
@@ -287,27 +250,25 @@ func (s *Storage) GetPreparedFile(ctx context.Context, key string, document any)
 	return nil
 }
 
-// GetFile ensures the file is available locally at localPath.
-func (s *Storage) GetFile(ctx context.Context, key string) (*os.File, error) {
+// GetFile opens key for reading, from S3 or the local directory, without touching disk in S3 mode.
+func (s *Storage) GetFile(ctx context.Context, key string) (io.ReadCloser, error) {
 	localPath, err := LocalPath(s.BaseDir, key)
 	if err != nil {
 		return nil, fmt.Errorf("getting local path: %w", err)
 	}
 
-	err = os.MkdirAll(filepath.Dir(localPath), 0750)
-	if err != nil {
-		return nil, fmt.Errorf("failed to create directory: %w", err)
+	if s.UseS3 {
+		return s.getS3Object(ctx, key)
 	}
 
-	if s.UseS3 {
-		err := s.DownloadS3File(ctx, key)
-		if err != nil {
-			return nil, err
-		}
+	info, err := os.Stat(localPath)
+	if os.IsNotExist(err) || (err == nil && info.IsDir()) {
+		return nil, fmt.Errorf("%w: %s", ErrNotFound, key)
 	}
 
 	// #nosec G304 -- localPath is validated by LocalPath to prevent path traversal
 	file, err := os.Open(localPath)
+
 	if err != nil {
 		return nil, fmt.Errorf("failed to open file: %w", err)
 	}
@@ -315,27 +276,13 @@ func (s *Storage) GetFile(ctx context.Context, key string) (*os.File, error) {
 	return file, nil
 }
 
-// GetImage downloads an image and returns its local path (or URL path).
-func (s *Storage) GetImage(ctx context.Context, imageName string) (string, error) {
-	// imageName is expected to include the subdirectory
-	localImagePath, err := LocalPath(s.BaseDir, imageName)
-	if err != nil {
-		return "", err
+// GetImage returns the URL path an image is served from.
+func (s *Storage) GetImage(imageName string) (string, error) {
+	if !filepath.IsLocal(imageName) {
+		return "", fmt.Errorf("invalid filepath: %s", imageName)
 	}
 
-	if s.UseS3 {
-		err := s.DownloadS3File(ctx, imageName)
-		if err != nil {
-			log.Printf("Failed to download image: %v", err)
-
-			return localImagePath, err
-		}
-	}
-
-	// Return the URL path for accessing the image
-	webPath := "/storage/" + imageName
-
-	return webPath, nil
+	return "/storage/" + imageName, nil
 }
 
 // HealthResult holds the structured health check response.
@@ -374,7 +321,9 @@ func (s *Storage) Health() HealthResult {
 
 func (s *Storage) checkStorage() string {
 	if s.UseS3 {
-		_, err := s.S3Client.ListBuckets(context.Background(), &s3.ListBucketsInput{})
+		_, err := s.S3Client.HeadBucket(context.Background(), &s3.HeadBucketInput{
+			Bucket: aws.String(s.BucketName),
+		})
 		if err != nil {
 			log.Printf("health: S3 connection down: %v", err)
 

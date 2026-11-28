@@ -186,6 +186,21 @@ func TestDownloadDocumentHandler(t *testing.T) {
 		}
 	})
 
+	t.Run("returns 404 for a missing document", func(t *testing.T) {
+		s := storage.Storage{UseS3: false, BaseDir: t.TempDir()}
+
+		req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/download?key=articles/gone.yaml", nil)
+		addAuthCookie(req)
+
+		rec := httptest.NewRecorder()
+
+		web.DownloadDocumentHandler(rec, req, s, "articles/gone.yaml", a)
+
+		if rec.Code != http.StatusNotFound {
+			t.Errorf("expected status 404, got %d", rec.Code)
+		}
+	})
+
 	t.Run("returns 401 for unauthenticated request", func(t *testing.T) {
 		s := storage.Storage{UseS3: false, BaseDir: t.TempDir()}
 

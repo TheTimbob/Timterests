@@ -31,10 +31,14 @@ func (s *Server) RegisterRoutes() http.Handler {
 	mux := http.NewServeMux()
 
 	// Favicon Route
-	mux.Handle("/favicon.ico", http.FileServer(http.Dir(".")))
+	mux.Handle("/favicon.ico", staticCacheMiddleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.ServeFileFS(w, r, web.Files, "assets/favicon.ico")
+	})))
 
-	// Serve static files from the "storage" directory
-	mux.Handle("/storage/", http.StripPrefix("/storage/", http.FileServer(http.Dir("storage"))))
+	// Image Routes
+	mux.Handle("/storage/", staticCacheMiddleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		web.ImageHandler(w, r, *s.Storage)
+	})))
 
 	// Serve static files from the "web" directory
 	fileServer := http.FileServer(http.FS(web.Files))

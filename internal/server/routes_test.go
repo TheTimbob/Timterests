@@ -229,6 +229,32 @@ func TestRegisterRoutesEndpoints(t *testing.T) {
 	}
 }
 
+func TestFaviconAndStorageRoutes(t *testing.T) {
+	handler := newTestServer(t)
+
+	tests := []struct {
+		path string
+		want int
+	}{
+		{"/favicon.ico", http.StatusOK},
+		{"/storage/letters/", http.StatusNotFound},
+		{"/storage/articles/", http.StatusNotFound},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.path, func(t *testing.T) {
+			req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, tc.path, nil)
+			rec := httptest.NewRecorder()
+
+			handler.ServeHTTP(rec, req)
+
+			if rec.Code != tc.want {
+				t.Errorf("got %d, want %d", rec.Code, tc.want)
+			}
+		})
+	}
+}
+
 func TestRecoveryMiddlewarePanic(t *testing.T) {
 	s := &server.Server{
 		Storage: &storage.Storage{

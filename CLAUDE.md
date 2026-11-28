@@ -52,7 +52,7 @@ Handlers check `r.Header.Get("Hx-Request") == "true"` to return either a full pa
 
 ### Storage Modes
 
-Controlled by the `USE_S3` env var. In local mode, files are read directly from `storage/`. In S3 mode, files are downloaded to `storage/` on demand before being served. The `storage/` directory always acts as a local cache.
+Controlled by the `USE_S3` env var. In local mode, files are read directly from `storage/`. In S3 mode, documents are streamed from the bucket into memory with no local cache. Only `images/` is served publicly, at `/storage/images/...`; every other prefix (letters, prompts, documents) is private. The Docker image does not include `storage/`, so it only runs in S3 mode.
 
 ### Required Environment Variables
 

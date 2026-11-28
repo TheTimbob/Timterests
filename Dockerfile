@@ -18,8 +18,6 @@ WORKDIR /app
 
 COPY --from=build /app/main /app/main
 COPY --from=build /app/go.mod /app/go.mod
-COPY --from=build /app/storage /app/storage
-COPY --from=build /app/favicon.ico /app/favicon.ico
 
 EXPOSE ${PORT}
 ENTRYPOINT ["./main"]

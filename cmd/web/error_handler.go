@@ -14,6 +14,8 @@ func HandleError(w http.ResponseWriter, r *http.Request, err error, handler, act
 	appErr = appErr.WithHandler(handler, action)
 	apperrors.LogError(appErr)
 
+	w.Header().Set("Cache-Control", "no-store")
+
 	component := ErrorPage(appErr.HTTPStatus, appErr.Message)
 
 	renderErr := renderHTML(w, r, appErr.HTTPStatus, component)
