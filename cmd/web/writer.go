@@ -56,9 +56,8 @@ func WriterPageHandler(
 	typeID int,
 	a *auth.Auth) {
 	var (
-		data      WriterFormData
-		err       error
-		component templ.Component
+		data WriterFormData
+		err  error
 	)
 
 	if !a.IsAuthenticated(r) {
@@ -78,17 +77,23 @@ func WriterPageHandler(
 		data = emptyFormData(docType)
 	}
 
-	if IsHTMXRequest(r) && key == "" {
-		SetPartialResponseHeaders(w)
-
-		component = WriterFormContent(data)
-	} else {
-		component = WriterPage(data)
-	}
-
-	err = renderHTML(w, r, http.StatusOK, component)
+	err = renderHTML(w, r, http.StatusOK, WriterPage(data))
 	if err != nil {
 		HandleError(w, r, apperrors.RenderFailed(err), "WriterPageHandler", "render")
+	}
+}
+
+// WriterFormHandler renders an empty form for docType, for the writer's type picker.
+func WriterFormHandler(w http.ResponseWriter, r *http.Request, docType string, a *auth.Auth) {
+	if !a.IsAuthenticated(r) {
+		http.Redirect(w, r, "/login", http.StatusSeeOther)
+
+		return
+	}
+
+	err := renderHTML(w, r, http.StatusOK, WriterFormContent(emptyFormData(docType)))
+	if err != nil {
+		HandleError(w, r, apperrors.RenderFailed(err), "WriterFormHandler", "render")
 	}
 }
 

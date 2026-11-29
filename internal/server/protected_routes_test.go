@@ -17,9 +17,11 @@ func protectedRoutes() []string {
 	return []string{
 		"/admin",
 		"/admin/documents",
+		"/admin/documents/table",
 		"/admin/documents/delete",
 		"/admin/upload",
 		"/writer",
+		"/writer/form",
 		"/write",
 		"/download",
 		"/download/new",

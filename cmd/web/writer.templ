@@ -55,7 +55,7 @@ templ DocumentTypeComponent(doctype string) {
     <div class="form-field">
         <label class="form-label" for="document-type">Document Type:</label>
         <select class="form-select" id="document-type" name="document-type"
-                hx-get="/writer"
+                hx-get="/writer/form"
                 hx-target="#document-form"
                 hx-trigger="change">
             <option value="articles" selected?={doctype == "articles"}>Article</option>

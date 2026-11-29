@@ -62,18 +62,15 @@ func TestWriterPageHandler(t *testing.T) {
 		}
 	})
 
-	t.Run("renders partial form on HTMX request", func(t *testing.T) {
-		s := testSetup(t, context.Background())
+	t.Run("renders just the form from the form route", func(t *testing.T) {
 		a, addAuthCookie := testAuthentication(t)
 
-		req := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/writer", nil)
-		req.Header.Set("Hx-Request", "true")
-
+		req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/writer/form?document-type=projects", nil)
 		rec := httptest.NewRecorder()
 
 		addAuthCookie(req)
 
-		web.WriterPageHandler(rec, req, *s, "projects", "", 0, a)
+		web.WriterFormHandler(rec, req, "projects", a)
 
 		if rec.Code != http.StatusOK {
 			t.Errorf("expected status 200, got %d", rec.Code)
@@ -90,14 +87,6 @@ func TestWriterPageHandler(t *testing.T) {
 
 		if doc.Find("#writer-form").Length() == 0 {
 			t.Error("expected writer-form element in partial")
-		}
-
-		if cc := rec.Header().Get("Cache-Control"); !strings.Contains(cc, "no-store") {
-			t.Errorf("expected Cache-Control to contain no-store, got %q", cc)
-		}
-
-		if vary := rec.Header().Get("Vary"); !strings.Contains(vary, "HX-Request") {
-			t.Errorf("expected Vary to contain HX-Request, got %q", vary)
 		}
 	})
 
