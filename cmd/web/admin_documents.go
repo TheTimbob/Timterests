@@ -56,6 +56,21 @@ type AdminDocumentsParams struct {
 
 // AdminDocumentsPageHandler handles the admin documents dashboard at /admin/documents.
 func AdminDocumentsPageHandler(w http.ResponseWriter, r *http.Request, s storage.Storage, a *auth.Auth) {
+	renderAdminDocuments(w, r, s, a, AdminDocumentsPage)
+}
+
+// AdminDocumentsTableHandler renders just the documents table, for its search, sort and paging controls.
+func AdminDocumentsTableHandler(w http.ResponseWriter, r *http.Request, s storage.Storage, a *auth.Auth) {
+	renderAdminDocuments(w, r, s, a, AdminDocumentsTable)
+}
+
+// renderAdminDocuments filters, sorts and pages the documents from the query string, then renders them with view.
+func renderAdminDocuments(
+	w http.ResponseWriter,
+	r *http.Request,
+	s storage.Storage,
+	a *auth.Auth,
+	view func(AdminDocumentsParams) templ.Component) {
 	if !a.IsAuthenticated(r) {
 		http.Redirect(w, r, "/login", http.StatusSeeOther)
 
@@ -123,17 +138,7 @@ func AdminDocumentsPageHandler(w http.ResponseWriter, r *http.Request, s storage
 		DocTypes:   DocTypes(),
 	}
 
-	var component templ.Component
-
-	if IsHTMXRequest(r) {
-		SetPartialResponseHeaders(w)
-
-		component = AdminDocumentsTable(params)
-	} else {
-		component = AdminDocumentsPage(params)
-	}
-
-	err = renderHTML(w, r, http.StatusOK, component)
+	err = renderHTML(w, r, http.StatusOK, view(params))
 	if err != nil {
 		HandleError(w, r, apperrors.RenderFailed(err), "AdminDocumentsPageHandler", "render")
 	}
@@ -248,6 +253,16 @@ func ListAllDocuments(ctx context.Context, s storage.Storage) ([]DocumentInfo, e
 // page, carrying the active filters through sorting and pagination. It takes the
 // params struct so adding a filter does not mean touching every call site.
 func buildDocumentsURL(p AdminDocumentsParams, sortBy, sortDir string, page int) string {
+	return "/admin/documents?" + documentsQuery(p, sortBy, sortDir, page)
+}
+
+// buildDocumentsTableURL is buildDocumentsURL for the table fragment route.
+func buildDocumentsTableURL(p AdminDocumentsParams, sortBy, sortDir string, page int) string {
+	return "/admin/documents/table?" + documentsQuery(p, sortBy, sortDir, page)
+}
+
+// documentsQuery encodes the active filters with the given sort and page.
+func documentsQuery(p AdminDocumentsParams, sortBy, sortDir string, page int) string {
 	v := url.Values{}
 
 	for key, value := range map[string]string{
@@ -265,5 +280,5 @@ func buildDocumentsURL(p AdminDocumentsParams, sortBy, sortDir string, page int)
 	v.Set("dir", sortDir)
 	v.Set("page", strconv.Itoa(page))
 
-	return "/admin/documents?" + v.Encode()
+	return v.Encode()
 }

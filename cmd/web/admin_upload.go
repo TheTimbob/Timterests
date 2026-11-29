@@ -242,15 +242,7 @@ func writeUploadedPair(
 }
 
 func renderUpload(w http.ResponseWriter, r *http.Request, result UploadResult) {
-	component := UploadPage(result)
-
-	if IsHTMXRequest(r) {
-		SetPartialResponseHeaders(w)
-
-		component = UploadForm(result)
-	}
-
-	err := renderHTML(w, r, http.StatusOK, component)
+	err := renderHTML(w, r, http.StatusOK, UploadForm(result))
 	if err != nil {
 		HandleError(w, r, apperrors.RenderFailed(err), "renderUpload", "render")
 	}

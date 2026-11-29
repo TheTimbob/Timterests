@@ -81,15 +81,7 @@ func LogoutHandler(w http.ResponseWriter, r *http.Request, a *auth.Auth, o *auth
 }
 
 func renderLoginError(w http.ResponseWriter, r *http.Request, message string, status int) {
-	component := LoginPage(message)
-
-	if IsHTMXRequest(r) {
-		SetPartialResponseHeaders(w)
-
-		component = LoginContainer(message)
-	}
-
-	err := renderHTML(w, r, status, component)
+	err := renderHTML(w, r, status, LoginPage(message))
 	if err != nil {
 		HandleError(w, r, apperrors.RenderFailed(err), "renderLoginError", "render")
 	}

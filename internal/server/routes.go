@@ -71,6 +71,10 @@ func (s *Server) RegisterRoutes() http.Handler {
 		web.AdminDocumentsPageHandler(w, r, *s.Storage, s.auth)
 	}))
 
+	mux.Handle("/admin/documents/table", s.requireAuth(func(w http.ResponseWriter, r *http.Request) {
+		web.AdminDocumentsTableHandler(w, r, *s.Storage, s.auth)
+	}))
+
 	mux.Handle("/admin/documents/delete", s.requireAuth(func(w http.ResponseWriter, r *http.Request) {
 		web.DeleteDocumentHandler(w, r, *s.Storage, s.auth)
 	}))
@@ -118,6 +122,10 @@ func (s *Server) RegisterRoutes() http.Handler {
 		key = r.FormValue("document-key")
 
 		web.WriterPageHandler(w, r, *s.Storage, docType, key, typeID, s.auth)
+	}))
+
+	mux.Handle("/writer/form", s.requireAuth(func(w http.ResponseWriter, r *http.Request) {
+		web.WriterFormHandler(w, r, r.URL.Query().Get("document-type"), s.auth)
 	}))
 
 	mux.Handle("/write", s.requireAuth(func(w http.ResponseWriter, r *http.Request) {
