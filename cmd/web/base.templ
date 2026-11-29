@@ -1,10 +1,14 @@
 package web
 
 import (
+	"context"
 	"encoding/json"
 	"os"
+	"slices"
 	"strconv"
 	"time"
+
+	"timterests/internal/sections"
 )
 
 // MetaProps holds SEO and Open Graph metadata for a page.
@@ -61,9 +65,19 @@ func pageTitle(activePage string) string {
 	return Site().Name
 }
 
-// isAdminPage reports whether activePage sits behind requireAuth, so its nav can show admin links.
-func isAdminPage(activePage string) bool {
-	return activePage == "admin" || activePage == "writer" || activePage == "letters"
+// isAdminPage reports whether activePage is only served to an admin: an admin page or a hidden section.
+func isAdminPage(ctx context.Context, activePage string) bool {
+	return activePage == "admin" || activePage == "writer" || !sections.FromContext(ctx).IsPublic(activePage)
+}
+
+// showSection reports whether the nav links section: always when public, otherwise only on admin pages.
+func showSection(ctx context.Context, section, activePage string) bool {
+	return sections.FromContext(ctx).IsPublic(section) || isAdminPage(ctx, activePage)
+}
+
+// showNav reports whether the nav bars link any section; with none, they are left out.
+func showNav(ctx context.Context, activePage string) bool {
+	return slices.ContainsFunc(sections.Names(), func(name string) bool { return showSection(ctx, name, activePage) })
 }
 
 func resolvedMeta(activePage string, metas []MetaProps) MetaProps {
@@ -175,7 +189,9 @@ templ Base(activePage string, metas ...MetaProps) {
 			<link href="/assets/css/dark-mode-switch.css" rel="stylesheet"/>
 			<link href="/assets/css/styles.css" rel="stylesheet"/>
 			<link rel="icon" type="image/png" href="/assets/images/favicon.png"/>
-			<link rel="alternate" type="application/rss+xml" title={ Site().Name + " RSS Feed" } href="/rss.xml"/>
+			if sections.FromContext(ctx).IsPublic("articles") {
+				<link rel="alternate" type="application/rss+xml" title={ Site().Name + " RSS Feed" } href="/rss.xml"/>
+			}
 		</head>
 		<body>
 			<a href="#main-content" class="skip-link">Skip to content</a>
@@ -192,39 +208,65 @@ templ Base(activePage string, metas ...MetaProps) {
 				</div>
 				<p class="banner-subtitle">{ Site().Subtitle }</p>
 			</header>
-			<nav class="nav-header" aria-label="Main navigation" hx-boost="true">
-				<input type="checkbox" id="nav-toggle" class="nav-toggle-input" aria-label="Toggle navigation menu"/>
-				<label for="nav-toggle" class="nav-toggle-label" aria-hidden="true"><i class="fa-solid fa-bars"></i></label>
-				<div class="nav-links">
-					<a href="/home" class={ "nav-link", templ.KV("active", activePage == "home") }><i class="fa-solid fa-house" aria-hidden="true"></i> Home</a>
-					<a href="/articles" class={ "nav-link", templ.KV("active", activePage == "articles") }><i class="fa-solid fa-newspaper" aria-hidden="true"></i> Articles</a>
-					<a href="/projects" class={ "nav-link", templ.KV("active", activePage == "projects") }><i class="fa-brands fa-github" aria-hidden="true"></i> Projects</a>
-					<a href="/reading-list" class={ "nav-link", templ.KV("active", activePage == "reading-list") }><i class="fa-solid fa-book" aria-hidden="true"></i> Reading List</a>
-					<a href="/about" class={ "nav-link", templ.KV("active", activePage == "about") }><i class="fa-solid fa-question" aria-hidden="true"></i> About</a>
-					if isAdminPage(activePage) {
-						<a href="/admin" class={ "nav-link", templ.KV("active", activePage == "admin") }><i class="fa-solid fa-gauge" aria-hidden="true"></i> Admin</a>
-						<a href="/writer" class={ "nav-link", templ.KV("active", activePage == "writer") }><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i> Writer</a>
-						<a href="/logout" class="nav-link" hx-boost="false"><i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i> Sign out</a>
-					}
-				</div>
-			</nav>
+			if showNav(ctx, activePage) {
+				<nav class="nav-header" aria-label="Main navigation" hx-boost="true">
+					<input type="checkbox" id="nav-toggle" class="nav-toggle-input" aria-label="Toggle navigation menu"/>
+					<label for="nav-toggle" class="nav-toggle-label" aria-hidden="true"><i class="fa-solid fa-bars"></i></label>
+					<div class="nav-links">
+						<a href="/home" class={ "nav-link", templ.KV("active", activePage == "home") }><i class="fa-solid fa-house" aria-hidden="true"></i> Home</a>
+						if showSection(ctx, "articles", activePage) {
+							<a href="/articles" class={ "nav-link", templ.KV("active", activePage == "articles") }><i class="fa-solid fa-newspaper" aria-hidden="true"></i> Articles</a>
+						}
+						if showSection(ctx, "projects", activePage) {
+							<a href="/projects" class={ "nav-link", templ.KV("active", activePage == "projects") }><i class="fa-brands fa-github" aria-hidden="true"></i> Projects</a>
+						}
+						if showSection(ctx, "reading-list", activePage) {
+							<a href="/reading-list" class={ "nav-link", templ.KV("active", activePage == "reading-list") }><i class="fa-solid fa-book" aria-hidden="true"></i> Reading List</a>
+						}
+						if showSection(ctx, "about", activePage) {
+							<a href="/about" class={ "nav-link", templ.KV("active", activePage == "about") }><i class="fa-solid fa-question" aria-hidden="true"></i> About</a>
+						}
+						if showSection(ctx, "letters", activePage) {
+							<a href="/letters" class={ "nav-link", templ.KV("active", activePage == "letters") }><i class="fa-solid fa-envelope" aria-hidden="true"></i> Letters</a>
+						}
+						if isAdminPage(ctx, activePage) {
+							<a href="/admin" class={ "nav-link", templ.KV("active", activePage == "admin") }><i class="fa-solid fa-gauge" aria-hidden="true"></i> Admin</a>
+							<a href="/writer" class={ "nav-link", templ.KV("active", activePage == "writer") }><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i> Writer</a>
+							<a href="/logout" class="nav-link" hx-boost="false"><i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i> Sign out</a>
+						}
+					</div>
+				</nav>
+			}
 			<main id="main-content" class="main-content" aria-live="polite">
 				{ children... }
 			</main>
 			<footer class="banner-footer" hx-boost="true">
-				<nav class="footer-nav" aria-label="Footer navigation">
-					<a href="/home" class="nav-footer-link">Home</a>
-					<a href="/articles" class="nav-footer-link">Articles</a>
-					<a href="/projects" class="nav-footer-link">Projects</a>
-					<a href="/reading-list" class="nav-footer-link">Reading List</a>
-					<a href="/about" class="nav-footer-link">About</a>
-					<a href="/admin" class="nav-footer-link">Admin</a>
-					if isAdminPage(activePage) {
-						<a href="/admin/documents" class="nav-footer-link">Documents</a>
-						<a href="/writer" class="nav-footer-link">Writer</a>
-						<a href="/logout" class="nav-footer-link" hx-boost="false">Sign out</a>
-					}
-				</nav>
+				if showNav(ctx, activePage) {
+					<nav class="footer-nav" aria-label="Footer navigation">
+						<a href="/home" class="nav-footer-link">Home</a>
+						if showSection(ctx, "articles", activePage) {
+							<a href="/articles" class="nav-footer-link">Articles</a>
+						}
+						if showSection(ctx, "projects", activePage) {
+							<a href="/projects" class="nav-footer-link">Projects</a>
+						}
+						if showSection(ctx, "reading-list", activePage) {
+							<a href="/reading-list" class="nav-footer-link">Reading List</a>
+						}
+						if showSection(ctx, "about", activePage) {
+							<a href="/about" class="nav-footer-link">About</a>
+						}
+						if showSection(ctx, "letters", activePage) {
+							<a href="/letters" class="nav-footer-link">Letters</a>
+						}
+						<a href="/admin" class="nav-footer-link">Admin</a>
+						if isAdminPage(ctx, activePage) {
+							<a href="/admin/documents" class="nav-footer-link">Documents</a>
+							<a href="/writer" class="nav-footer-link">Writer</a>
+							<a href="/logout" class="nav-footer-link" hx-boost="false">Sign out</a>
+						}
+					</nav>
+				}
 				<p class="copywrite-text">
 					<a href={ templ.SafeURL(Site().RepoURL) } class="nav-footer-link">&copy; { strconv.Itoa(time.Now().Year()) } { Site().AuthorName }</a>
 				</p>

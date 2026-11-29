@@ -5,6 +5,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"timterests/internal/auth"
@@ -102,6 +103,24 @@ func TestHiddenSectionIs404AndNeverStored(t *testing.T) {
 	}
 }
 
+func TestHiddenSectionLeavesPublicPages(t *testing.T) {
+	handler := newServerWithSettings(t, "projects: public\n")
+
+	home := get(t, handler, "/", nil).Body.String()
+	if strings.Contains(home, `href="/articles"`) || strings.Contains(home, `href="/rss.xml"`) {
+		t.Error("expected the home page and nav not to link a hidden section or its feed")
+	}
+
+	if !strings.Contains(home, `href="/projects"`) {
+		t.Error("expected the home page to keep linking public sections")
+	}
+
+	sitemap := get(t, handler, "/sitemap.xml", nil).Body.String()
+	if strings.Contains(sitemap, "/articles") {
+		t.Error("expected the sitemap to leave out a hidden section")
+	}
+}
+
 func TestSectionsAreHiddenUnlessSetPublic(t *testing.T) {
 	handler := newServerWithSettings(t, "projects: public\n")
 
@@ -120,8 +139,13 @@ func TestSectionsAreHiddenUnlessSetPublic(t *testing.T) {
 func TestMissingSettingsLeaveOnlyHome(t *testing.T) {
 	handler := newServerWithSettings(t, "")
 
-	if rec := get(t, handler, "/", nil); rec.Code != http.StatusOK {
+	rec := get(t, handler, "/", nil)
+	if rec.Code != http.StatusOK {
 		t.Errorf("/: status = %d, want 200 with no settings file", rec.Code)
+	}
+
+	if strings.Contains(rec.Body.String(), "<nav") {
+		t.Error("expected no nav bars when no section is public")
 	}
 
 	for _, path := range []string{
@@ -130,5 +154,18 @@ func TestMissingSettingsLeaveOnlyHome(t *testing.T) {
 		if rec := get(t, handler, path, nil); rec.Code != http.StatusNotFound {
 			t.Errorf("%s: status = %d, want 404 with no settings file", path, rec.Code)
 		}
+	}
+}
+
+func TestLettersCanBeMadePublic(t *testing.T) {
+	handler := newServerWithSettings(t, "letters: public\n")
+
+	rec := get(t, handler, "/letters", nil)
+	if rec.Code != http.StatusOK {
+		t.Errorf("status = %d, want 200", rec.Code)
+	}
+
+	if strings.Contains(rec.Body.String(), `href="/logout"`) {
+		t.Error("expected a public letters page to render without admin links")
 	}
 }

@@ -1,6 +1,9 @@
 package web
 
-import "timterests/internal/model"
+import (
+	"timterests/internal/model"
+	"timterests/internal/sections"
+)
 
 templ HomeForm(latestArticle *model.Article, featuredProject *model.Project) {
     @Base("home") {
@@ -14,10 +17,16 @@ templ HomeContent(latestArticle *model.Article, featuredProject *model.Project) 
         <div>
             @ContentBreakdown()
         </div>
-		<div class="section-grid-2">
-            @LatestArticle(latestArticle)
-            @FeaturedProject(featuredProject)
-		</div>
+		if anyPublic(ctx, "articles", "projects") {
+			<div class="section-grid-2">
+	            if sections.FromContext(ctx).IsPublic("articles") {
+	                @LatestArticle(latestArticle)
+	            }
+	            if sections.FromContext(ctx).IsPublic("projects") {
+	                @FeaturedProject(featuredProject)
+	            }
+			</div>
+		}
         <div>
             @CurrentFocus()
         </div>
@@ -38,26 +47,34 @@ templ Introduction() {
 }
 
 templ ContentBreakdown(){
-    <div class="section-grid-3">
-        <a href="/articles" class="nav-card">
-            <div class="card-title highlight-blue">
-                <i class="fa-solid fa-newspaper"></i>Articles
-            </div>
-            <div class="card-body">Technical Posts</div>
-        </a>
-        <a href="/projects" class="nav-card">
-            <div class="card-title highlight-purple">
-                <i class="fa-brands fa-github"></i>Projects
-            </div>
-            <div class="card-body">Project Showcase</div>
-        </a>
-        <a href="/reading-list" class="nav-card">
-            <div class="card-title highlight-green">
-                <i class="fa-solid fa-book"></i>Reading
-            </div>
-            <div class="card-body">Reading Recommendations</div>
-        </a>
-    </div>
+    if anyPublic(ctx, "articles", "projects", "reading-list") {
+        <div class="section-grid-3">
+            if sections.FromContext(ctx).IsPublic("articles") {
+                <a href="/articles" class="nav-card">
+                    <div class="card-title highlight-blue">
+                        <i class="fa-solid fa-newspaper"></i>Articles
+                    </div>
+                    <div class="card-body">Technical Posts</div>
+                </a>
+            }
+            if sections.FromContext(ctx).IsPublic("projects") {
+                <a href="/projects" class="nav-card">
+                    <div class="card-title highlight-purple">
+                        <i class="fa-brands fa-github"></i>Projects
+                    </div>
+                    <div class="card-body">Project Showcase</div>
+                </a>
+            }
+            if sections.FromContext(ctx).IsPublic("reading-list") {
+                <a href="/reading-list" class="nav-card">
+                    <div class="card-title highlight-green">
+                        <i class="fa-solid fa-book"></i>Reading
+                    </div>
+                    <div class="card-body">Reading Recommendations</div>
+                </a>
+            }
+        </div>
+    }
 }
 
 templ CurrentFocus() {
