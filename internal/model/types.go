@@ -1,6 +1,11 @@
 // Package model provides data models and types for the timterests application.
 package model
 
+import (
+	"path"
+	"strings"
+)
+
 // Document represents the base structure for various content types.
 type Document struct {
 	ID       string
@@ -15,6 +20,11 @@ type Document struct {
 func (d *Document) SetMeta(id, key string) {
 	d.ID = id
 	d.S3Key = key
+}
+
+// Slug returns the document's stable URL segment: its filename without the extension.
+func (d *Document) Slug() string {
+	return strings.TrimSuffix(path.Base(d.S3Key), path.Ext(d.S3Key))
 }
 
 // DisplayContent holds the minimal document identity (ID, S3Key) paired with its body content.

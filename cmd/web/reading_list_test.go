@@ -131,10 +131,10 @@ func TestBookRendering(t *testing.T) {
 	s := testSetup(t, context.Background())
 
 	t.Run("render book page", func(t *testing.T) {
-		req := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/book?id=0", nil)
+		req := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/reading-list/test-book", nil)
 		rec := httptest.NewRecorder()
 
-		web.GetReadingListBook(rec, req, *s, "0")
+		web.GetReadingListBook(rec, req, *s, "test-book")
 
 		doc, err := goquery.NewDocumentFromReader(rec.Body)
 		if err != nil {
@@ -198,8 +198,8 @@ func TestBookCardConversion(t *testing.T) {
 			t.Errorf("expected card subtitle %q, got %q", book.Subtitle, card.Subtitle)
 		}
 
-		if card.Get != "/book?id=1" {
-			t.Errorf("expected card get URL '/book?id=1', got %q", card.Get)
+		if card.Get != "/reading-list/test-book" {
+			t.Errorf("expected card get URL '/reading-list/test-book', got %q", card.Get)
 		}
 
 		// Books should have ImagePath but no Date

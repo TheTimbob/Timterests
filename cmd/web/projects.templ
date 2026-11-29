@@ -58,7 +58,7 @@ templ ProjectPage(project model.Project, dc model.DisplayContent, repository str
 	@Base("projects", MetaProps{
 		Description: projectDescription(project),
 		Title:       project.Title + " | " + Site().Name,
-		URL:         "/project?id=" + project.ID,
+		URL:         "/projects/" + project.Slug(),
 	}) {
 		@ProjectDisplay(dc, repository, timespan)
 	}

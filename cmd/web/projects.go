@@ -48,7 +48,7 @@ func ProjectsListHandler(w http.ResponseWriter, r *http.Request, s storage.Stora
 	}
 }
 
-func GetProjectHandler(w http.ResponseWriter, r *http.Request, s storage.Storage, projectID string) {
+func GetProjectHandler(w http.ResponseWriter, r *http.Request, s storage.Storage, slug string) {
 	projects, err := service.ListProjects(r.Context(), s, "all")
 	if err != nil {
 		HandleError(w, r, apperrors.StorageFailed(err), "GetProjectHandler", "listProjects")
@@ -57,7 +57,7 @@ func GetProjectHandler(w http.ResponseWriter, r *http.Request, s storage.Storage
 	}
 
 	for _, project := range projects {
-		if project.ID == projectID {
+		if project.Slug() == slug {
 			body, err := s.GetDocumentBody(r.Context(), project.S3Key)
 			if err != nil {
 				HandleError(w, r, apperrors.NotFound(err), "GetProjectHandler", "getBody")

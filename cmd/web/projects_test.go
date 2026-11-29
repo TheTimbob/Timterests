@@ -132,10 +132,10 @@ func TestProjectRendering(t *testing.T) {
 	s := testSetup(t, context.Background())
 
 	t.Run("render project page", func(t *testing.T) {
-		req := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/project?id=0", nil)
+		req := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/projects/test-project", nil)
 		rec := httptest.NewRecorder()
 
-		web.GetProjectHandler(rec, req, *s, "0")
+		web.GetProjectHandler(rec, req, *s, "test-project")
 
 		doc, err := goquery.NewDocumentFromReader(rec.Body)
 		if err != nil {
@@ -199,8 +199,8 @@ func TestProjectCardConversion(t *testing.T) {
 			t.Errorf("expected card subtitle %q, got %q", project.Subtitle, card.Subtitle)
 		}
 
-		if card.Get != "/project?id=1" {
-			t.Errorf("expected card get URL '/project?id=1', got %q", card.Get)
+		if card.Get != "/projects/test-project" {
+			t.Errorf("expected card get URL '/projects/test-project', got %q", card.Get)
 		}
 
 		if card.ImagePath == "" {

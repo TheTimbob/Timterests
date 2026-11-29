@@ -139,13 +139,13 @@ func TestLetterRendering(t *testing.T) {
 	a, addAuthCookie := testAuthentication(t)
 
 	t.Run("render letter page", func(t *testing.T) {
-		req := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/letter?id=0", nil)
+		req := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/letters/test-letter", nil)
 		rec := httptest.NewRecorder()
 
 		// Add authentication cookie
 		addAuthCookie(req)
 
-		web.GetLetterHandler(rec, req, *s, "0", a)
+		web.GetLetterHandler(rec, req, *s, "test-letter", a)
 
 		doc, err := goquery.NewDocumentFromReader(rec.Body)
 		if err != nil {
@@ -213,8 +213,8 @@ func TestLetterCardConversion(t *testing.T) {
 			t.Errorf("expected card subtitle %q, got %q", letter.Subtitle, card.Subtitle)
 		}
 
-		if card.Get != "/letter?id=1" {
-			t.Errorf("expected card get URL '/letter?id=1', got %q", card.Get)
+		if card.Get != "/letters/test-letter" {
+			t.Errorf("expected card get URL '/letters/test-letter', got %q", card.Get)
 		}
 
 		// Letters should have Date but no ImagePath

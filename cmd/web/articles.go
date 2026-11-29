@@ -48,7 +48,7 @@ func ArticlesListHandler(w http.ResponseWriter, r *http.Request, s storage.Stora
 	}
 }
 
-func GetArticleHandler(w http.ResponseWriter, r *http.Request, s storage.Storage, articleID string) {
+func GetArticleHandler(w http.ResponseWriter, r *http.Request, s storage.Storage, slug string) {
 	articles, err := service.ListArticles(r.Context(), s, "all")
 	if err != nil {
 		HandleError(w, r, apperrors.StorageFailed(err), "GetArticleHandler", "listArticles")
@@ -57,7 +57,7 @@ func GetArticleHandler(w http.ResponseWriter, r *http.Request, s storage.Storage
 	}
 
 	for _, article := range articles {
-		if article.ID == articleID {
+		if article.Slug() == slug {
 			body, err := s.GetDocumentBody(r.Context(), article.S3Key)
 			if err != nil {
 				HandleError(w, r, apperrors.NotFound(err), "GetArticleHandler", "getBody")

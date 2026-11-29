@@ -78,7 +78,7 @@ func SitemapHandler(w http.ResponseWriter, r *http.Request, s storage.Storage) {
 
 	for _, a := range articles {
 		urls = append(urls, sitemapURL{
-			Loc:        baseURL + "/article?id=" + a.ID,
+			Loc:        baseURL + "/articles/" + a.Slug(),
 			LastMod:    a.Date,
 			ChangeFreq: "yearly",
 			Priority:   "0.8",
@@ -87,7 +87,7 @@ func SitemapHandler(w http.ResponseWriter, r *http.Request, s storage.Storage) {
 
 	for _, p := range projects {
 		urls = append(urls, sitemapURL{
-			Loc:        baseURL + "/project?id=" + p.ID,
+			Loc:        baseURL + "/projects/" + p.Slug(),
 			ChangeFreq: "monthly",
 			Priority:   "0.7",
 		})
@@ -95,7 +95,7 @@ func SitemapHandler(w http.ResponseWriter, r *http.Request, s storage.Storage) {
 
 	for _, b := range books {
 		urls = append(urls, sitemapURL{
-			Loc:        baseURL + "/book?id=" + b.ID,
+			Loc:        baseURL + "/reading-list/" + b.Slug(),
 			ChangeFreq: "yearly",
 			Priority:   "0.5",
 		})

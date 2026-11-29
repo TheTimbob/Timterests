@@ -151,3 +151,15 @@ func TestReadingListValidate(t *testing.T) {
 		}
 	})
 }
+
+func TestDocumentSlug(t *testing.T) {
+	for key, want := range map[string]string{
+		"articles/building-timterests-2026-03-01.yaml": "building-timterests-2026-03-01",
+		"reading-list/test-book.yaml":                  "test-book",
+	} {
+		d := model.Document{S3Key: key}
+		if got := d.Slug(); got != want {
+			t.Errorf("Slug(%q) = %q, want %q", key, got, want)
+		}
+	}
+}

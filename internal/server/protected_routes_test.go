@@ -28,6 +28,7 @@ func protectedRoutes() []string {
 		"/letters",
 		"/letters/list",
 		"/letter",
+		"/letters/test-letter",
 	}
 }
 
