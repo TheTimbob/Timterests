@@ -12,6 +12,7 @@ import (
 	_ "github.com/joho/godotenv/autoload"
 
 	"timterests/internal/auth"
+	"timterests/internal/sections"
 	"timterests/internal/storage"
 )
 
@@ -22,6 +23,7 @@ type Server struct {
 	auth         *auth.Auth
 	oidc         *auth.OIDC
 	originSecret string
+	sections     *sections.Store
 }
 
 // NewServer creates and configures a new HTTP server instance backed by the configured S3 bucket.
@@ -59,6 +61,7 @@ func NewServerWithStorage(store *storage.Storage) *http.Server {
 		auth:         authInstance,
 		oidc:         auth.NewOIDC(auth.OIDCConfigFromEnv(), authInstance),
 		originSecret: os.Getenv("ORIGIN_SECRET"),
+		sections:     sections.NewStore(store),
 	}
 
 	// Declare Server config

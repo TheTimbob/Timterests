@@ -56,9 +56,15 @@ One URL, one response. Handlers never branch on `HX-Request`, because CloudFront
 - **In-page updates:** each gets its own fragment route, and `hx-get` points at it: `/articles/list`, `/projects/list`, `/reading-list/list`, `/letters/list`, `/about/tab?tab=`, `/admin/documents/table` and `/writer/form`.
 - **Public pages:** render the same for everyone. Admin controls live under `/admin/*`, and the nav shows admin links on admin pages only.
 
+### Section Visibility
+
+Each section (articles, projects, reading-list, about, letters) is `public` or `admin`, set in `settings/sections.yaml` in the bucket (`internal/sections`); `storage/testdata/settings/sections.yaml` is a sample. Only a section set to `public` is public: one left out of the file, or a missing or unreadable file, means admin-only. Home is not a section and is always public. Every server caches the file for 30 minutes.
+
+Routes go through `s.section(name, ...)`. An admin section returns 404 to everyone but an admin and is always `no-store`, so the edge never caches one response for the other. RSS follows articles.
+
 ### Storage
 
-S3 is the only backend, in local dev too. Documents are streamed from the bucket into memory, and writes and deletes go straight to the bucket, with nothing on disk. An S3 failure returns an error page; there is no fallback. Only `images/` is served publicly, at `/storage/images/...`; every other prefix (letters, prompts, documents) is private.
+S3 is the only backend, in local dev too. Documents are streamed from the bucket into memory, and writes and deletes go straight to the bucket, with nothing on disk. An S3 failure returns an error page; there is no fallback. Only `images/` is served publicly, at `/storage/images/...`; every other prefix (letters, prompts, documents, settings) is private.
 
 Tests use `internal/storage/storagetest`, an S3 stub backed by a directory. `storage/testdata/` holds the shared fixtures.
 

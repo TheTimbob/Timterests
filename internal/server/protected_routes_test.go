@@ -25,9 +25,6 @@ func protectedRoutes() []string {
 		"/write",
 		"/download",
 		"/download/new",
-		"/letters",
-		"/letters/list",
-		"/letters/test-letter",
 	}
 }
 
