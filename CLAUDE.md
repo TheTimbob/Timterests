@@ -46,6 +46,8 @@ cmd/api/main.go → internal/server/server.go (NewServer)
 
 Four content types all embed `model.Document`: `Article` (has `date`), `Project`, `ReadingList` (has `author`, `link`), `Letter`. Each is stored as a `.yaml` + `.md` pair under `{articles,projects,reading-list,letters}/` in the S3 bucket.
 
+Each document's URL is its filename slug under its type, e.g. `/articles/building-timterests-2026-03-01`, from `Document.Slug()`. The list position (`Document.ID`) shifts as documents are added, so never put it in a link.
+
 ### HTMX Pattern
 
 One URL, one response. Handlers never branch on `HX-Request`, because CloudFront ignores `Vary` and would serve one variant for the other.

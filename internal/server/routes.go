@@ -186,9 +186,8 @@ func (s *Server) RegisterRoutes() http.Handler {
 		tag := r.URL.Query().Get("tag")
 		web.ArticlesListHandler(w, r, *s.Storage, tag, design)
 	}))
-	mux.Handle("/article", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		articleID := r.URL.Query().Get("id")
-		web.GetArticleHandler(w, r, *s.Storage, articleID)
+	mux.Handle("/articles/{slug}", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		web.GetArticleHandler(w, r, *s.Storage, r.PathValue("slug"))
 	}))
 	// Projects Routes
 	mux.Handle("/projects", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -201,9 +200,8 @@ func (s *Server) RegisterRoutes() http.Handler {
 		tag := r.URL.Query().Get("tag")
 		web.ProjectsListHandler(w, r, *s.Storage, tag, design)
 	}))
-	mux.Handle("/project", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		projectID := r.URL.Query().Get("id")
-		web.GetProjectHandler(w, r, *s.Storage, projectID)
+	mux.Handle("/projects/{slug}", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		web.GetProjectHandler(w, r, *s.Storage, r.PathValue("slug"))
 	}))
 	// Reading List Routes
 	mux.Handle("/reading-list", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -216,9 +214,8 @@ func (s *Server) RegisterRoutes() http.Handler {
 		tag := r.URL.Query().Get("tag")
 		web.ReadingListListHandler(w, r, *s.Storage, tag, design)
 	}))
-	mux.Handle("/book", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		articleID := r.URL.Query().Get("id")
-		web.GetReadingListBook(w, r, *s.Storage, articleID)
+	mux.Handle("/reading-list/{slug}", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		web.GetReadingListBook(w, r, *s.Storage, r.PathValue("slug"))
 	}))
 	// Letter Routes
 	// Letters are private, so both routes are gated like the admin pages.
@@ -232,9 +229,8 @@ func (s *Server) RegisterRoutes() http.Handler {
 		tag := r.URL.Query().Get("tag")
 		web.LettersListHandler(w, r, *s.Storage, tag, design, s.auth)
 	}))
-	mux.Handle("/letter", s.requireAuth(func(w http.ResponseWriter, r *http.Request) {
-		letterID := r.URL.Query().Get("id")
-		web.GetLetterHandler(w, r, *s.Storage, letterID, s.auth)
+	mux.Handle("/letters/{slug}", s.requireAuth(func(w http.ResponseWriter, r *http.Request) {
+		web.GetLetterHandler(w, r, *s.Storage, r.PathValue("slug"), s.auth)
 	}))
 	// Wrap: recovery is outermost so it catches panics from all inner middleware.
 	return recoveryMiddleware(

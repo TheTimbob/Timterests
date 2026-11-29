@@ -48,7 +48,7 @@ func ReadingListListHandler(w http.ResponseWriter, r *http.Request, s storage.St
 	}
 }
 
-func GetReadingListBook(w http.ResponseWriter, r *http.Request, s storage.Storage, bookID string) {
+func GetReadingListBook(w http.ResponseWriter, r *http.Request, s storage.Storage, slug string) {
 	books, err := service.ListBooks(r.Context(), s, "all")
 	if err != nil {
 		HandleError(w, r, apperrors.StorageFailed(err), "GetReadingListBook", "listBooks")
@@ -57,7 +57,7 @@ func GetReadingListBook(w http.ResponseWriter, r *http.Request, s storage.Storag
 	}
 
 	for _, book := range books {
-		if book.ID == bookID {
+		if book.Slug() == slug {
 			body, err := s.GetDocumentBody(r.Context(), book.S3Key)
 			if err != nil {
 				HandleError(w, r, apperrors.NotFound(err), "GetReadingListBook", "getBody")

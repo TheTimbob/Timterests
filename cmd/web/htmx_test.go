@@ -29,9 +29,9 @@ func TestPageRoutesIgnoreHXRequest(t *testing.T) {
 		},
 		{
 			name: "article detail",
-			path: "/article?id=0",
+			path: "/articles/test-article",
 			handler: func(rec *httptest.ResponseRecorder, req *http.Request) {
-				web.GetArticleHandler(rec, req, *s, "0")
+				web.GetArticleHandler(rec, req, *s, "test-article")
 			},
 		},
 		{
@@ -43,9 +43,9 @@ func TestPageRoutesIgnoreHXRequest(t *testing.T) {
 		},
 		{
 			name: "project detail",
-			path: "/project?id=0",
+			path: "/projects/test-project",
 			handler: func(rec *httptest.ResponseRecorder, req *http.Request) {
-				web.GetProjectHandler(rec, req, *s, "0")
+				web.GetProjectHandler(rec, req, *s, "test-project")
 			},
 		},
 		{
@@ -57,9 +57,9 @@ func TestPageRoutesIgnoreHXRequest(t *testing.T) {
 		},
 		{
 			name: "book detail",
-			path: "/book?id=0",
+			path: "/reading-list/test-book",
 			handler: func(rec *httptest.ResponseRecorder, req *http.Request) {
-				web.GetReadingListBook(rec, req, *s, "0")
+				web.GetReadingListBook(rec, req, *s, "test-book")
 			},
 		},
 	}

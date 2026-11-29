@@ -122,10 +122,10 @@ func TestArticleRendering(t *testing.T) {
 	s := testSetup(t, context.Background())
 
 	t.Run("render article page", func(t *testing.T) {
-		req := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/article?id=0", nil)
+		req := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/articles/test-article", nil)
 		rec := httptest.NewRecorder()
 
-		web.GetArticleHandler(rec, req, *s, "0")
+		web.GetArticleHandler(rec, req, *s, "test-article")
 
 		doc, err := goquery.NewDocumentFromReader(rec.Body)
 		if err != nil {
@@ -276,8 +276,8 @@ func TestArticleCardConversion(t *testing.T) {
 			t.Errorf("expected card subtitle %q, got %q", article.Subtitle, card.Subtitle)
 		}
 
-		if card.Get != "/article?id=1" {
-			t.Errorf("expected card get URL '/article?id=1', got %q", card.Get)
+		if card.Get != "/articles/test-article" {
+			t.Errorf("expected card get URL '/articles/test-article', got %q", card.Get)
 		}
 	})
 }

@@ -67,10 +67,10 @@ func RSSHandler(
 
 		items = append(items, rssItem{
 			Title:       a.Title,
-			Link:        baseURL + "/article?id=" + a.ID,
+			Link:        baseURL + "/articles/" + a.Slug(),
 			Description: desc,
 			PubDate:     pubDate,
-			GUID:        baseURL + "/article?id=" + a.ID,
+			GUID:        baseURL + "/articles/" + a.Slug(),
 		})
 	}
 

@@ -86,7 +86,7 @@ templ CurrentFocus() {
 }
 
 templ LatestArticle(latestArticle *model.Article) {
-    <a class="card-container" href={ templ.SafeURL("/article?id=" + latestArticle.ID) } hx-boost="true">
+    <a class="card-container" href={ templ.SafeURL("/articles/" + latestArticle.Slug()) } hx-boost="true">
         <div class="card-content">
             <h2 class="card-header-center">
                 <i class="fa-solid fa-newspaper"></i>
@@ -109,7 +109,7 @@ templ LatestArticle(latestArticle *model.Article) {
 }
 
 templ FeaturedProject(featuredProject *model.Project) {
-    <a class="card-container" href={ templ.SafeURL("/project?id=" + featuredProject.ID) } hx-boost="true">
+    <a class="card-container" href={ templ.SafeURL("/projects/" + featuredProject.Slug()) } hx-boost="true">
         <div class="card-content">
             <h2 class="card-header-center">
                 <i class="fa-solid fa-diagram-project"></i>

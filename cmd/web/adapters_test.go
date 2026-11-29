@@ -58,7 +58,7 @@ func TestArticleAdapters(t *testing.T) {
 
 		card := web.ArticleCard(*ma)
 
-		expectedURL := "/article?id=5"
+		expectedURL := "/articles/test-article"
 		if card.Get != expectedURL {
 			t.Errorf("card URL: got %q, want %q", card.Get, expectedURL)
 		}
@@ -119,7 +119,7 @@ func TestProjectAdapters(t *testing.T) {
 
 		card := web.ProjectCard(*mp)
 
-		expectedURL := "/project?id=3"
+		expectedURL := "/projects/test-project"
 		if card.Get != expectedURL {
 			t.Errorf("card URL: got %q, want %q", card.Get, expectedURL)
 		}
@@ -181,7 +181,7 @@ func TestLetterAdapters(t *testing.T) {
 
 		card := web.LetterCard(*ml)
 
-		expectedURL := "/letter?id=4"
+		expectedURL := "/letters/test-letter"
 		if card.Get != expectedURL {
 			t.Errorf("card URL: got %q, want %q", card.Get, expectedURL)
 		}
@@ -238,7 +238,7 @@ func TestReadingListAdapters(t *testing.T) {
 
 		card := web.BookCard(*mb)
 
-		expectedURL := "/book?id=7"
+		expectedURL := "/reading-list/test-book"
 		if card.Get != expectedURL {
 			t.Errorf("card URL: got %q, want %q", card.Get, expectedURL)
 		}

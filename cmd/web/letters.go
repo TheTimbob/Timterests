@@ -71,7 +71,7 @@ func LettersListHandler(
 	}
 }
 
-func GetLetterHandler(w http.ResponseWriter, r *http.Request, s storage.Storage, letterID string, a *auth.Auth) {
+func GetLetterHandler(w http.ResponseWriter, r *http.Request, s storage.Storage, slug string, a *auth.Auth) {
 	authenticated := a.IsAuthenticated(r)
 	if !authenticated {
 		http.Redirect(w, r, "/login", http.StatusSeeOther)
@@ -87,7 +87,7 @@ func GetLetterHandler(w http.ResponseWriter, r *http.Request, s storage.Storage,
 	}
 
 	for _, letter := range letters {
-		if letter.ID == letterID {
+		if letter.Slug() == slug {
 			body, err := s.GetDocumentBody(r.Context(), letter.S3Key)
 			if err != nil {
 				HandleError(w, r, apperrors.NotFound(err), "GetLetterHandler", "getBody")

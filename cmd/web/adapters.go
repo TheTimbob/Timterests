@@ -13,7 +13,7 @@ func ArticleCard(a model.Article) components.Card {
 		Date:      a.Date,
 		Preview:   a.Preview,
 		ImagePath: "",
-		Get:       "/article?id=" + a.ID,
+		Get:       "/articles/" + a.Slug(),
 		Tags:      a.Tags,
 	}
 }
@@ -26,7 +26,7 @@ func ProjectCard(p model.Project) components.Card {
 		Date:      p.Timespan(),
 		Preview:   p.Preview,
 		ImagePath: p.Image,
-		Get:       "/project?id=" + p.ID,
+		Get:       "/projects/" + p.Slug(),
 		Tags:      p.Tags,
 	}
 }
@@ -39,7 +39,7 @@ func LetterCard(l model.Letter) components.Card {
 		Date:      l.Date,
 		Preview:   l.Preview,
 		ImagePath: "",
-		Get:       "/letter?id=" + l.ID,
+		Get:       "/letters/" + l.Slug(),
 		Tags:      l.Tags,
 	}
 }
@@ -52,7 +52,7 @@ func BookCard(r model.ReadingList) components.Card {
 		Date:      "",
 		Preview:   r.Preview,
 		ImagePath: r.Image,
-		Get:       "/book?id=" + r.ID,
+		Get:       "/reading-list/" + r.Slug(),
 		Tags:      r.Tags,
 	}
 }
