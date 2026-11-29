@@ -87,6 +87,10 @@ templ AdminDocumentsTable(params AdminDocumentsParams) {
 									<input type="hidden" name="type-id" value={ strconv.Itoa(doc.Index) }/>
 									<button type="submit" class="button button-sm">Edit</button>
 								</form>
+								<form method="GET" action="/download" class="action-form">
+									<input type="hidden" name="key" value={ doc.Key }/>
+									<button type="submit" class="button button-sm">Download</button>
+								</form>
 								<form
 									class="action-form"
 									hx-post="/admin/documents/delete"

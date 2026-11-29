@@ -62,6 +62,11 @@ func TestAdminDocumentsPageHandler(t *testing.T) {
 		if doc.Find("table.admin-table").Length() == 0 {
 			t.Error("expected admin-table, but it wasn't found")
 		}
+
+		rows := doc.Find("table.admin-table tbody tr").Length()
+		if got := doc.Find(`form[action="/download"] input[name="key"]`).Length(); got != rows {
+			t.Errorf("expected a download action on each of %d rows, got %d", rows, got)
+		}
 	})
 
 	t.Run("renders partial table on HTMX request", func(t *testing.T) {

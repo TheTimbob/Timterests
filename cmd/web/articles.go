@@ -6,7 +6,6 @@ import (
 
 	apperrors "timterests/internal/errors"
 
-	"timterests/internal/auth"
 	"timterests/internal/model"
 	"timterests/internal/service"
 	"timterests/internal/storage"
@@ -46,7 +45,7 @@ func ArticlesPageHandler(w http.ResponseWriter, r *http.Request, s storage.Stora
 	}
 }
 
-func GetArticleHandler(w http.ResponseWriter, r *http.Request, s storage.Storage, articleID string, a *auth.Auth) {
+func GetArticleHandler(w http.ResponseWriter, r *http.Request, s storage.Storage, articleID string) {
 	articles, err := service.ListArticles(r.Context(), s, "all")
 	if err != nil {
 		HandleError(w, r, apperrors.StorageFailed(err), "GetArticleHandler", "listArticles")
@@ -71,14 +70,12 @@ func GetArticleHandler(w http.ResponseWriter, r *http.Request, s storage.Storage
 
 			var component templ.Component
 
-			authenticated := a.IsAuthenticated(r)
-
 			if IsHTMXRequest(r) {
 				SetPartialResponseHeaders(w)
 
-				component = ArticleDisplay(dc, authenticated)
+				component = ArticleDisplay(dc)
 			} else {
-				component = ArticlePage(article, dc, authenticated)
+				component = ArticlePage(article, dc)
 			}
 
 			err = renderHTML(w, r, http.StatusOK, component)

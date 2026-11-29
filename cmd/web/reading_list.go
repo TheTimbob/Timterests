@@ -6,7 +6,6 @@ import (
 
 	apperrors "timterests/internal/errors"
 
-	"timterests/internal/auth"
 	"timterests/internal/model"
 	"timterests/internal/service"
 	"timterests/internal/storage"
@@ -46,7 +45,7 @@ func ReadingListPageHandler(w http.ResponseWriter, r *http.Request, s storage.St
 	}
 }
 
-func GetReadingListBook(w http.ResponseWriter, r *http.Request, s storage.Storage, bookID string, a *auth.Auth) {
+func GetReadingListBook(w http.ResponseWriter, r *http.Request, s storage.Storage, bookID string) {
 	books, err := service.ListBooks(r.Context(), s, "all")
 	if err != nil {
 		HandleError(w, r, apperrors.StorageFailed(err), "GetReadingListBook", "listBooks")
@@ -71,14 +70,12 @@ func GetReadingListBook(w http.ResponseWriter, r *http.Request, s storage.Storag
 
 			var component templ.Component
 
-			authenticated := a.IsAuthenticated(r)
-
 			if IsHTMXRequest(r) {
 				SetPartialResponseHeaders(w)
 
-				component = BookDisplay(book, dc, authenticated)
+				component = BookDisplay(book, dc)
 			} else {
-				component = BookPage(book, dc, authenticated)
+				component = BookPage(book, dc)
 			}
 
 			err = renderHTML(w, r, http.StatusOK, component)

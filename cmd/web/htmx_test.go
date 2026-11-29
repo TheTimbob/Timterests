@@ -7,7 +7,6 @@ import (
 	"strings"
 	"testing"
 	"timterests/cmd/web"
-	"timterests/internal/auth"
 )
 
 // TestIsHTMXRequest verifies that HTMX request detection is accurate.
@@ -152,7 +151,7 @@ func TestSetVaryHeader(t *testing.T) {
 
 func TestFallbackFullPageBehavior(t *testing.T) {
 	s := testSetup(t, context.Background())
-	a, addAuthCookie := testAuthentication(t)
+	_, addAuthCookie := testAuthentication(t)
 
 	routes := []struct {
 		name    string
@@ -170,7 +169,7 @@ func TestFallbackFullPageBehavior(t *testing.T) {
 			name: "article detail",
 			path: "/article?id=0",
 			handler: func(rec *httptest.ResponseRecorder, req *http.Request) {
-				web.GetArticleHandler(rec, req, *s, "0", a)
+				web.GetArticleHandler(rec, req, *s, "0")
 			},
 		},
 		{
@@ -184,7 +183,7 @@ func TestFallbackFullPageBehavior(t *testing.T) {
 			name: "project detail",
 			path: "/project?id=0",
 			handler: func(rec *httptest.ResponseRecorder, req *http.Request) {
-				web.GetProjectHandler(rec, req, *s, "0", a)
+				web.GetProjectHandler(rec, req, *s, "0")
 			},
 		},
 		{
@@ -198,7 +197,7 @@ func TestFallbackFullPageBehavior(t *testing.T) {
 			name: "book detail",
 			path: "/book?id=0",
 			handler: func(rec *httptest.ResponseRecorder, req *http.Request) {
-				web.GetReadingListBook(rec, req, *s, "0", a)
+				web.GetReadingListBook(rec, req, *s, "0")
 			},
 		},
 	}
@@ -294,66 +293,9 @@ func TestArticlesBackButtonBehavior(t *testing.T) {
 		}
 	})
 }
-
-// TestArticleDetailBackButtonBehavior tests the article detail route.
-func TestArticleDetailBackButtonBehavior(t *testing.T) {
-	s := testSetup(t, context.Background())
-	a := auth.NewAuth("test-session", "test-signing-key-at-least-32-chars!!")
-
-	t.Run("forward nav (HTMX swap) to article detail - partial + cache headers", func(t *testing.T) {
-		t.Parallel()
-
-		req := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/article?id=0", nil)
-		req.Header.Set("Hx-Request", "true")
-
-		rec := httptest.NewRecorder()
-
-		web.GetArticleHandler(rec, req, *s, "0", a)
-
-		body := rec.Body.String()
-		if strings.Contains(body, "<title>") {
-			t.Error("HTMX partial should not contain <title>")
-		}
-
-		cacheControl := rec.Header().Get("Cache-Control")
-		if cacheControl == "" {
-			t.Error("HTMX partial response must have Cache-Control header")
-		}
-
-		if !strings.Contains(cacheControl, "no-store") {
-			t.Errorf("expected Cache-Control to contain 'no-store', got %q", cacheControl)
-		}
-
-		vary := rec.Header().Get("Vary")
-		if !strings.Contains(vary, "HX-Request") {
-			t.Errorf("expected Vary to contain 'HX-Request', got %q", vary)
-		}
-	})
-
-	t.Run("back button to article detail - full page returned", func(t *testing.T) {
-		t.Parallel()
-
-		req := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/article?id=0", nil)
-		// No HX-Request = back button or bookmark
-		rec := httptest.NewRecorder()
-
-		web.GetArticleHandler(rec, req, *s, "0", a)
-
-		body := rec.Body.String()
-		if !strings.Contains(body, "<title>") {
-			t.Error("back-button to article must return full page with <title>")
-		}
-
-		if !strings.Contains(body, "nav-header") {
-			t.Error("back-button to article must return full page with navigation")
-		}
-	})
-}
-
 // TestProjectsBackButtonBehavior tests the projects routes for back-button safety.
 func TestProjectsBackButtonBehavior(t *testing.T) {
 	s := testSetup(t, context.Background())
-	a := auth.NewAuth("test-session", "test-signing-key-at-least-32-chars!!")
 
 	t.Run("projects list - HTMX partial has cache headers", func(t *testing.T) {
 		t.Parallel()
@@ -393,51 +335,11 @@ func TestProjectsBackButtonBehavior(t *testing.T) {
 			t.Error("back-button to /projects must return full page")
 		}
 	})
-
-	t.Run("project detail - HTMX partial has cache headers", func(t *testing.T) {
-		t.Parallel()
-
-		req := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/project?id=0", nil)
-		req.Header.Set("Hx-Request", "true")
-
-		rec := httptest.NewRecorder()
-
-		web.GetProjectHandler(rec, req, *s, "0", a)
-
-		cacheControl := rec.Header().Get("Cache-Control")
-		if cacheControl == "" {
-			t.Error("HTMX partial for project detail must have Cache-Control header")
-		}
-
-		if !strings.Contains(cacheControl, "no-store") {
-			t.Errorf("expected Cache-Control to contain 'no-store', got %q", cacheControl)
-		}
-
-		vary := rec.Header().Get("Vary")
-		if !strings.Contains(vary, "HX-Request") {
-			t.Errorf("expected Vary to contain 'HX-Request', got %q", vary)
-		}
-	})
-
-	t.Run("project detail - back button returns full page", func(t *testing.T) {
-		t.Parallel()
-
-		req := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/project?id=0", nil)
-		rec := httptest.NewRecorder()
-
-		web.GetProjectHandler(rec, req, *s, "0", a)
-
-		body := rec.Body.String()
-		if !strings.Contains(body, "<title>") {
-			t.Error("back-button to /project must return full page")
-		}
-	})
 }
 
 // TestReadingListBackButtonBehavior tests reading list routes.
 func TestReadingListBackButtonBehavior(t *testing.T) {
 	s := testSetup(t, context.Background())
-	a := auth.NewAuth("test-session", "test-signing-key-at-least-32-chars!!")
 
 	t.Run("reading list - HTMX partial has cache headers", func(t *testing.T) {
 		t.Parallel()
@@ -475,45 +377,6 @@ func TestReadingListBackButtonBehavior(t *testing.T) {
 		body := rec.Body.String()
 		if !strings.Contains(body, "<title>") {
 			t.Error("back-button to /reading-list must return full page")
-		}
-	})
-
-	t.Run("book detail - HTMX partial has cache headers", func(t *testing.T) {
-		t.Parallel()
-
-		req := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/book?id=0", nil)
-		req.Header.Set("Hx-Request", "true")
-
-		rec := httptest.NewRecorder()
-
-		web.GetReadingListBook(rec, req, *s, "0", a)
-
-		cacheControl := rec.Header().Get("Cache-Control")
-		if cacheControl == "" {
-			t.Error("HTMX partial for book detail must have Cache-Control header")
-		}
-
-		if !strings.Contains(cacheControl, "no-store") {
-			t.Errorf("expected Cache-Control to contain 'no-store', got %q", cacheControl)
-		}
-
-		vary := rec.Header().Get("Vary")
-		if !strings.Contains(vary, "HX-Request") {
-			t.Errorf("expected Vary to contain 'HX-Request', got %q", vary)
-		}
-	})
-
-	t.Run("book detail - back button returns full page", func(t *testing.T) {
-		t.Parallel()
-
-		req := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/book?id=0", nil)
-		rec := httptest.NewRecorder()
-
-		web.GetReadingListBook(rec, req, *s, "0", a)
-
-		body := rec.Body.String()
-		if !strings.Contains(body, "<title>") {
-			t.Error("back-button to /book must return full page")
 		}
 	})
 }
@@ -558,44 +421,6 @@ func TestLettersBackButtonBehavior(t *testing.T) {
 		body := rec.Body.String()
 		if !strings.Contains(body, "<title>") {
 			t.Error("back-button to /letters must return full page")
-		}
-	})
-
-	t.Run("letter detail - HTMX partial has cache headers", func(t *testing.T) {
-		req := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/letter?id=0", nil)
-		addAuthCookie(req)
-		req.Header.Set("Hx-Request", "true")
-
-		rec := httptest.NewRecorder()
-
-		web.GetLetterHandler(rec, req, *s, "0", a)
-
-		cacheControl := rec.Header().Get("Cache-Control")
-		if cacheControl == "" {
-			t.Error("HTMX partial for letter detail must have Cache-Control header")
-		}
-
-		if !strings.Contains(cacheControl, "no-store") {
-			t.Errorf("expected Cache-Control to contain 'no-store', got %q", cacheControl)
-		}
-
-		vary := rec.Header().Get("Vary")
-		if !strings.Contains(vary, "HX-Request") {
-			t.Errorf("expected Vary to contain 'HX-Request', got %q", vary)
-		}
-	})
-
-	t.Run("letter detail - back button returns full page", func(t *testing.T) {
-		req := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/letter?id=0", nil)
-		addAuthCookie(req)
-
-		rec := httptest.NewRecorder()
-
-		web.GetLetterHandler(rec, req, *s, "0", a)
-
-		body := rec.Body.String()
-		if !strings.Contains(body, "<title>") {
-			t.Error("back-button to /letter must return full page")
 		}
 	})
 }

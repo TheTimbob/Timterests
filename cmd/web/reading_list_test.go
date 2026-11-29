@@ -6,7 +6,6 @@ import (
 	"net/http/httptest"
 	"testing"
 	"timterests/cmd/web"
-	"timterests/internal/auth"
 	"timterests/internal/service"
 
 	"github.com/PuerkitoBio/goquery"
@@ -134,14 +133,11 @@ func TestReadingListRendering(t *testing.T) {
 func TestBookRendering(t *testing.T) {
 	s := testSetup(t, context.Background())
 
-	// Create auth instance for tests (won't be authenticated but prevents nil pointer)
-	a := auth.NewAuth("test-session", "test-signing-key-at-least-32-chars!!")
-
 	t.Run("render book page", func(t *testing.T) {
 		req := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/book?id=0", nil)
 		rec := httptest.NewRecorder()
 
-		web.GetReadingListBook(rec, req, *s, "0", a)
+		web.GetReadingListBook(rec, req, *s, "0")
 
 		doc, err := goquery.NewDocumentFromReader(rec.Body)
 		if err != nil {
@@ -175,7 +171,7 @@ func TestBookRendering(t *testing.T) {
 		// Set HTMX header for partial rendering
 		req.Header.Set("Hx-Request", "true")
 
-		web.GetReadingListBook(rec, req, *s, "0", a)
+		web.GetReadingListBook(rec, req, *s, "0")
 
 		doc, err := goquery.NewDocumentFromReader(rec.Body)
 		if err != nil {
@@ -205,13 +201,11 @@ func TestBookRendering(t *testing.T) {
 
 func TestGetBookNotFound(t *testing.T) {
 	s := testSetup(t, context.Background())
-	a := auth.NewAuth("test-session", "test-signing-key-at-least-32-chars!!")
-
 	t.Run("returns 404 for non-existent book ID", func(t *testing.T) {
 		req := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/book?id=non-existent-id", nil)
 		rec := httptest.NewRecorder()
 
-		web.GetReadingListBook(rec, req, *s, "non-existent-id", a)
+		web.GetReadingListBook(rec, req, *s, "non-existent-id")
 
 		if rec.Code != http.StatusNotFound {
 			t.Errorf("expected status 404, got %d", rec.Code)
