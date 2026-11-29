@@ -84,6 +84,21 @@ func TestBaseAlwaysLinksAdmin(t *testing.T) {
 	}
 }
 
+// Nav links are boosted, except sign-out, whose redirect to Cognito an XHR can't follow.
+func TestBaseBoostsNavigation(t *testing.T) {
+	doc := renderBase(t, context.Background(), "admin")
+
+	if boost, _ := doc.Find("nav.nav-header").Attr("hx-boost"); boost != "true" {
+		t.Errorf("expected the main nav to be boosted, got hx-boost=%q", boost)
+	}
+
+	doc.Find(`a[href="/logout"]`).Each(func(_ int, s *goquery.Selection) {
+		if boost, _ := s.Attr("hx-boost"); boost != "false" {
+			t.Errorf("expected sign-out to opt out of boosting, got hx-boost=%q", boost)
+		}
+	})
+}
+
 func TestAuthIsAdminDefaultsFalse(t *testing.T) {
 	if auth.IsAdmin(context.Background()) {
 		t.Error("expected IsAdmin to be false without a stored value")

@@ -179,7 +179,7 @@ templ Base(activePage string, metas ...MetaProps) {
 		</head>
 		<body>
 			<a href="#main-content" class="skip-link">Skip to content</a>
-			<header class="banner-header">
+			<header class="banner-header" hx-boost="true">
 				<a href="/" class="banner-title-link">
 					<img src="/assets/images/logo.png" alt="" aria-hidden="true" class="banner-logo"/>
 					<h1 class="banner-title">{ Site().Name }</h1>
@@ -192,7 +192,7 @@ templ Base(activePage string, metas ...MetaProps) {
 				</div>
 				<p class="banner-subtitle">{ Site().Subtitle }</p>
 			</header>
-			<nav class="nav-header" aria-label="Main navigation">
+			<nav class="nav-header" aria-label="Main navigation" hx-boost="true">
 				<input type="checkbox" id="nav-toggle" class="nav-toggle-input" aria-label="Toggle navigation menu"/>
 				<label for="nav-toggle" class="nav-toggle-label" aria-hidden="true"><i class="fa-solid fa-bars"></i></label>
 				<div class="nav-links">
@@ -204,14 +204,14 @@ templ Base(activePage string, metas ...MetaProps) {
 					if isAdminPage(activePage) {
 						<a href="/admin" class={ "nav-link", templ.KV("active", activePage == "admin") }><i class="fa-solid fa-gauge" aria-hidden="true"></i> Admin</a>
 						<a href="/writer" class={ "nav-link", templ.KV("active", activePage == "writer") }><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i> Writer</a>
-						<a href="/logout" class="nav-link"><i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i> Sign out</a>
+						<a href="/logout" class="nav-link" hx-boost="false"><i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i> Sign out</a>
 					}
 				</div>
 			</nav>
 			<main id="main-content" class="main-content" aria-live="polite">
 				{ children... }
 			</main>
-			<footer class="banner-footer">
+			<footer class="banner-footer" hx-boost="true">
 				<nav class="footer-nav" aria-label="Footer navigation">
 					<a href="/home" class="nav-footer-link">Home</a>
 					<a href="/articles" class="nav-footer-link">Articles</a>
@@ -222,7 +222,7 @@ templ Base(activePage string, metas ...MetaProps) {
 					if isAdminPage(activePage) {
 						<a href="/admin/documents" class="nav-footer-link">Documents</a>
 						<a href="/writer" class="nav-footer-link">Writer</a>
-						<a href="/logout" class="nav-footer-link">Sign out</a>
+						<a href="/logout" class="nav-footer-link" hx-boost="false">Sign out</a>
 					}
 				</nav>
 				<p class="copywrite-text">

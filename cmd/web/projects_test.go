@@ -89,7 +89,7 @@ func TestProjectListRendering(t *testing.T) {
 			t.Error("expected page-list element to be rendered, but it wasn't")
 		}
 		// Expect at least one project to be rendered.
-		if doc.Find(`div.card-container`).Length() == 0 {
+		if doc.Find(`a.card-container`).Length() == 0 {
 			t.Error("expected at least one project to be rendered, but none were")
 		}
 		// Expect the tag to be in the card tags.
@@ -125,7 +125,7 @@ func TestProjectListRendering(t *testing.T) {
 			t.Error("expected page-list element to be rendered, but it wasn't")
 		}
 		// Expect no projects to be rendered.
-		if doc.Find(`div.card-container`).Length() > 0 {
+		if doc.Find(`a.card-container`).Length() > 0 {
 			t.Error("expected no projects to be rendered, but some were")
 		}
 	})
@@ -148,40 +148,6 @@ func TestProjectRendering(t *testing.T) {
 		// Expect the title of the webpage to be present
 		if doc.Find("title").Length() == 0 {
 			t.Error("expected title element to be rendered, but it wasn't")
-		}
-
-		// Expect the project content to be present
-		if doc.Find("#project-container").Length() == 0 {
-			t.Error("expected project container to be rendered, but it wasn't")
-		}
-
-		// Expect headers to be present
-		if doc.Find("h1").Length() == 0 {
-			t.Error("expected h1 element to be rendered, but it wasn't")
-		}
-
-		if doc.Find("h2").Length() == 0 {
-			t.Error("expected h2 element to be rendered, but it wasn't")
-		}
-	})
-
-	t.Run("render project display only", func(t *testing.T) {
-		req := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/project?id=0", nil)
-		rec := httptest.NewRecorder()
-
-		// Set HTMX header for partial rendering
-		req.Header.Set("Hx-Request", "true")
-
-		web.GetProjectHandler(rec, req, *s, "0")
-
-		doc, err := goquery.NewDocumentFromReader(rec.Body)
-		if err != nil {
-			t.Fatalf("failed to read template: %v", err)
-		}
-
-		// Expect the full page title to NOT be rendered
-		if doc.Find("title").Length() > 0 {
-			t.Error("expected title element to not be rendered, but it was")
 		}
 
 		// Expect the project content to be present

@@ -639,6 +639,13 @@ a:hover {
   border-color: var(--green);
 }
 
+.card-container:hover,
+.mini-card-container:hover,
+.dark .card-container:hover,
+.dark .mini-card-container:hover {
+  color: inherit;
+}
+
 .nav-card {
   flex-direction: column;
   align-items: center;
@@ -1138,6 +1145,7 @@ a:hover {
 }
 
 .link-item {
+  display: block;
   cursor: pointer;
   transition: color 0.15s;
 }
