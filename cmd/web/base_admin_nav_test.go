@@ -1,6 +1,7 @@
 package web_test
 
 import (
+	"bytes"
 	"context"
 	"net/http"
 	"net/http/httptest"
@@ -12,22 +13,30 @@ import (
 	"github.com/PuerkitoBio/goquery"
 )
 
-// adminLinks are the destinations that must only appear to a signed-in admin.
+// adminLinks are the destinations that only appear in the nav on admin pages.
 func adminLinks() []string {
-	return []string{"/admin", "/admin/documents", "/writer", "/logout"}
+	return []string{"/admin/documents", "/writer", "/logout"}
 }
 
-func renderBase(t *testing.T, ctx context.Context) *goquery.Document {
+// renderBaseHTML renders Base for activePage and returns the raw HTML.
+func renderBaseHTML(t *testing.T, ctx context.Context, activePage string) []byte {
 	t.Helper()
 
-	rec := httptest.NewRecorder()
+	var buf bytes.Buffer
 
-	err := web.Base("home").Render(ctx, rec)
+	err := web.Base(activePage).Render(ctx, &buf)
 	if err != nil {
 		t.Fatalf("failed to render base: %v", err)
 	}
 
-	doc, err := goquery.NewDocumentFromReader(rec.Body)
+	return buf.Bytes()
+}
+
+// renderBase renders Base for activePage and parses it.
+func renderBase(t *testing.T, ctx context.Context, activePage string) *goquery.Document {
+	t.Helper()
+
+	doc, err := goquery.NewDocumentFromReader(bytes.NewReader(renderBaseHTML(t, ctx, activePage)))
 	if err != nil {
 		t.Fatalf("failed to parse response: %v", err)
 	}
@@ -35,34 +44,43 @@ func renderBase(t *testing.T, ctx context.Context) *goquery.Document {
 	return doc
 }
 
-func TestBaseHidesAdminLinksWhenSignedOut(t *testing.T) {
-	doc := renderBase(t, context.Background())
+// Public pages must not change for a signed-in admin, or the edge cache would serve one to the other.
+func TestBasePublicPageIgnoresAuth(t *testing.T) {
+	signedOut := renderBaseHTML(t, context.Background(), "home")
+	signedIn := renderBaseHTML(t, auth.WithAuthenticated(context.Background(), true), "home")
+
+	if !bytes.Equal(signedOut, signedIn) {
+		t.Error("expected a public page to render the same for a signed-in admin")
+	}
+}
+
+func TestBaseHidesAdminLinksOnPublicPages(t *testing.T) {
+	doc := renderBase(t, auth.WithAuthenticated(context.Background(), true), "home")
 
 	for _, href := range adminLinks() {
 		if doc.Find(`a[href="` + href + `"]`).Length() != 0 {
-			t.Errorf("%s must not be linked for a signed-out visitor", href)
+			t.Errorf("%s must not be linked on a public page", href)
 		}
 	}
 }
 
-func TestBaseShowsAdminLinksWhenSignedIn(t *testing.T) {
-	doc := renderBase(t, auth.WithAuthenticated(context.Background(), true))
+func TestBaseShowsAdminLinksOnAdminPages(t *testing.T) {
+	for _, page := range []string{"admin", "writer", "letters"} {
+		doc := renderBase(t, context.Background(), page)
 
-	for _, href := range adminLinks() {
-		if doc.Find(`a[href="` + href + `"]`).Length() == 0 {
-			t.Errorf("expected %s to be linked for a signed-in admin", href)
+		for _, href := range adminLinks() {
+			if doc.Find(`a[href="` + href + `"]`).Length() == 0 {
+				t.Errorf("expected %s to be linked on the %s page", href, page)
+			}
 		}
 	}
 }
 
-// A context carrying false must behave exactly like one carrying nothing.
-func TestBaseHidesAdminLinksWhenExplicitlyFalse(t *testing.T) {
-	doc := renderBase(t, auth.WithAuthenticated(context.Background(), false))
+func TestBaseAlwaysLinksAdmin(t *testing.T) {
+	doc := renderBase(t, context.Background(), "home")
 
-	for _, href := range adminLinks() {
-		if doc.Find(`a[href="` + href + `"]`).Length() != 0 {
-			t.Errorf("%s must not be linked when auth state is false", href)
-		}
+	if doc.Find(`footer a[href="/admin"]`).Length() == 0 {
+		t.Error("expected the footer to link /admin on a public page")
 	}
 }
 

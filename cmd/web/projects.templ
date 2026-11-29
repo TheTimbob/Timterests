@@ -54,19 +54,17 @@ templ ProjectsList(projects []model.Project, design string) {
 	</ul>
 }
 
-templ ProjectPage(project model.Project, dc model.DisplayContent, repository string, timespan string, userIsAdmin bool) {
+templ ProjectPage(project model.Project, dc model.DisplayContent, repository string, timespan string) {
 	@Base("projects", MetaProps{
 		Description: projectDescription(project),
 		Title:       project.Title + " | " + Site().Name,
 		URL:         "/project?id=" + project.ID,
 	}) {
-		@ProjectDisplay(dc, repository, timespan, userIsAdmin)
+		@ProjectDisplay(dc, repository, timespan)
 	}
 }
 
-templ ProjectDisplay(dc model.DisplayContent, repository string, timespan string, userIsAdmin bool) {
-    @EditProjectButton(dc, userIsAdmin)
-    @components.DownloadDocumentButton(dc.S3Key, userIsAdmin)
+templ ProjectDisplay(dc model.DisplayContent, repository string, timespan string) {
     <div id="project-container">
 		if timespan != "" {
 			<p class="card-date">{ timespan }</p>
@@ -76,15 +74,4 @@ templ ProjectDisplay(dc model.DisplayContent, repository string, timespan string
 		}
         @templ.Raw(dc.Body)
     </div>
-}
-
-templ EditProjectButton(dc model.DisplayContent, userIsAdmin bool) {
-    if userIsAdmin {
-        <form hx-post="/writer" hx-target="body" class="action-form">
-            <input type="hidden" name="document-type" value="projects"/>
-            <input type="hidden" name="document-key" value={dc.S3Key}/>
-            <input type="hidden" name="type-id" value={dc.ID}/>
-            <button type="submit" class="button">Edit</button>
-        </form>
-    }
 }

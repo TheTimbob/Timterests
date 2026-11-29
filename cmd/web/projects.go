@@ -6,7 +6,6 @@ import (
 
 	apperrors "timterests/internal/errors"
 
-	"timterests/internal/auth"
 	"timterests/internal/model"
 	"timterests/internal/service"
 	"timterests/internal/storage"
@@ -46,7 +45,7 @@ func ProjectsPageHandler(w http.ResponseWriter, r *http.Request, s storage.Stora
 	}
 }
 
-func GetProjectHandler(w http.ResponseWriter, r *http.Request, s storage.Storage, projectID string, a *auth.Auth) {
+func GetProjectHandler(w http.ResponseWriter, r *http.Request, s storage.Storage, projectID string) {
 	projects, err := service.ListProjects(r.Context(), s, "all")
 	if err != nil {
 		HandleError(w, r, apperrors.StorageFailed(err), "GetProjectHandler", "listProjects")
@@ -71,14 +70,12 @@ func GetProjectHandler(w http.ResponseWriter, r *http.Request, s storage.Storage
 
 			var component templ.Component
 
-			authenticated := a.IsAuthenticated(r)
-
 			if IsHTMXRequest(r) {
 				SetPartialResponseHeaders(w)
 
-				component = ProjectDisplay(dc, project.Repository, project.Timespan(), authenticated)
+				component = ProjectDisplay(dc, project.Repository, project.Timespan())
 			} else {
-				component = ProjectPage(project, dc, project.Repository, project.Timespan(), authenticated)
+				component = ProjectPage(project, dc, project.Repository, project.Timespan())
 			}
 
 			err = renderHTML(w, r, http.StatusOK, component)

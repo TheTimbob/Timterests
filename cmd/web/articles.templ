@@ -77,7 +77,7 @@ templ ArticlesList(articles []model.Article, design string) {
     </ul>
 }
 
-templ ArticlePage(article model.Article, dc model.DisplayContent, userIsAdmin bool) {
+templ ArticlePage(article model.Article, dc model.DisplayContent) {
 	@Base("articles", MetaProps{
 		Description: articleDescription(article),
 		PageType:    "article",
@@ -85,26 +85,13 @@ templ ArticlePage(article model.Article, dc model.DisplayContent, userIsAdmin bo
 		URL:         "/article?id=" + article.ID,
 		JSONLD:      buildArticleJSONLD(article),
 	}) {
-		@ArticleDisplay(dc, userIsAdmin)
+		@ArticleDisplay(dc)
 	}
 }
 
-templ ArticleDisplay(dc model.DisplayContent, userIsAdmin bool) {
-    @EditArticleButton(dc, userIsAdmin)
-    @components.DownloadDocumentButton(dc.S3Key, userIsAdmin)
+templ ArticleDisplay(dc model.DisplayContent) {
 	<div id="article-container">
 		<p class="card-date">{ storage.ReadingTime(dc.Body) }</p>
 		@templ.Raw(dc.Body)
 	</div>
-}
-
-templ EditArticleButton(dc model.DisplayContent, userIsAdmin bool) {
-    if userIsAdmin {
-        <form hx-post="/writer" hx-target="body" class="action-form">
-            <input type="hidden" name="document-type" value="articles"/>
-            <input type="hidden" name="document-key" value={dc.S3Key}/>
-            <input type="hidden" name="type-id" value={dc.ID}/>
-            <button type="submit" class="button">Edit</button>
-        </form>
-    }
 }

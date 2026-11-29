@@ -8,7 +8,6 @@ import (
 	"strings"
 	"testing"
 	"timterests/cmd/web"
-	"timterests/internal/auth"
 	"timterests/internal/model"
 	"timterests/internal/service"
 
@@ -135,14 +134,11 @@ func TestProjectListRendering(t *testing.T) {
 func TestProjectRendering(t *testing.T) {
 	s := testSetup(t, context.Background())
 
-	// Create auth instance for tests (won't be authenticated but prevents nil pointer)
-	a := auth.NewAuth("test-session", "test-signing-key-at-least-32-chars!!")
-
 	t.Run("render project page", func(t *testing.T) {
 		req := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/project?id=0", nil)
 		rec := httptest.NewRecorder()
 
-		web.GetProjectHandler(rec, req, *s, "0", a)
+		web.GetProjectHandler(rec, req, *s, "0")
 
 		doc, err := goquery.NewDocumentFromReader(rec.Body)
 		if err != nil {
@@ -176,7 +172,7 @@ func TestProjectRendering(t *testing.T) {
 		// Set HTMX header for partial rendering
 		req.Header.Set("Hx-Request", "true")
 
-		web.GetProjectHandler(rec, req, *s, "0", a)
+		web.GetProjectHandler(rec, req, *s, "0")
 
 		doc, err := goquery.NewDocumentFromReader(rec.Body)
 		if err != nil {
@@ -206,13 +202,11 @@ func TestProjectRendering(t *testing.T) {
 
 func TestGetProjectNotFound(t *testing.T) {
 	s := testSetup(t, context.Background())
-	a := auth.NewAuth("test-session", "test-signing-key-at-least-32-chars!!")
-
 	t.Run("returns 404 for non-existent project ID", func(t *testing.T) {
 		req := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/project?id=non-existent-id", nil)
 		rec := httptest.NewRecorder()
 
-		web.GetProjectHandler(rec, req, *s, "non-existent-id", a)
+		web.GetProjectHandler(rec, req, *s, "non-existent-id")
 
 		if rec.Code != http.StatusNotFound {
 			t.Errorf("expected status 404, got %d", rec.Code)
@@ -269,7 +263,7 @@ func TestProjectRepositoryRendering(t *testing.T) {
 
 		var buf bytes.Buffer
 
-		err := web.ProjectDisplay(dc, repository, "", false).Render(context.Background(), &buf)
+		err := web.ProjectDisplay(dc, repository, "").Render(context.Background(), &buf)
 		if err != nil {
 			t.Fatalf("failed to render ProjectDisplay: %v", err)
 		}

@@ -46,15 +46,13 @@ templ ReadingListList(readingList []model.ReadingList, design string) {
 	</ul>
 }
 
-templ BookPage(book model.ReadingList, dc model.DisplayContent, userIsAdmin bool) {
+templ BookPage(book model.ReadingList, dc model.DisplayContent) {
     @Base("reading-list") {
-        @BookDisplay(book, dc, userIsAdmin)
+        @BookDisplay(book, dc)
     }
 }
 
-templ BookDisplay(book model.ReadingList, dc model.DisplayContent, userIsAdmin bool) {
-    @EditBookButton(dc, userIsAdmin)
-    @components.DownloadDocumentButton(dc.S3Key, userIsAdmin)
+templ BookDisplay(book model.ReadingList, dc model.DisplayContent) {
 	<div id="reading-list-container">
 		@templ.Raw(dc.Body)
 		<p class="content-text">Author: { book.Author }</p>
@@ -64,15 +62,4 @@ templ BookDisplay(book model.ReadingList, dc model.DisplayContent, userIsAdmin b
 		<br>
 		<div class="content-text">I am not affiliated with, nor do I own any rights to, the books listed in my reading list. All purchase links are non-affiliate and provided solely for informational purposes.</div>
 	</div>
-}
-
-templ EditBookButton(dc model.DisplayContent, userIsAdmin bool) {
-    if userIsAdmin {
-        <form hx-post="/writer" hx-target="body" class="action-form">
-            <input type="hidden" name="document-type" value="reading-list"/>
-            <input type="hidden" name="document-key" value={dc.S3Key}/>
-            <input type="hidden" name="type-id" value={dc.ID}/>
-            <button type="submit" class="button">Edit</button>
-        </form>
-    }
 }

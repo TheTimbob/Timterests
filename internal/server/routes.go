@@ -172,7 +172,7 @@ func (s *Server) RegisterRoutes() http.Handler {
 	}))
 	mux.Handle("/article", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		articleID := r.URL.Query().Get("id")
-		web.GetArticleHandler(w, r, *s.Storage, articleID, s.auth)
+		web.GetArticleHandler(w, r, *s.Storage, articleID)
 	}))
 	// Projects Routes
 	mux.Handle("/projects", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -182,7 +182,7 @@ func (s *Server) RegisterRoutes() http.Handler {
 	}))
 	mux.Handle("/project", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		projectID := r.URL.Query().Get("id")
-		web.GetProjectHandler(w, r, *s.Storage, projectID, s.auth)
+		web.GetProjectHandler(w, r, *s.Storage, projectID)
 	}))
 	// Reading List Routes
 	mux.Handle("/reading-list", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -192,7 +192,7 @@ func (s *Server) RegisterRoutes() http.Handler {
 	}))
 	mux.Handle("/book", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		articleID := r.URL.Query().Get("id")
-		web.GetReadingListBook(w, r, *s.Storage, articleID, s.auth)
+		web.GetReadingListBook(w, r, *s.Storage, articleID)
 	}))
 	// Letter Routes
 	// Letters are private, so both routes are gated like the admin pages.
