@@ -3,6 +3,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"log"
 	"net/http"
 	"os"
@@ -10,6 +11,7 @@ import (
 	"syscall"
 	"time"
 
+	"timterests/internal/secrets"
 	"timterests/internal/server"
 )
 
@@ -40,6 +42,16 @@ func gracefulShutdown(apiServer *http.Server, done chan bool) {
 }
 
 func main() {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+
+	err := secrets.LoadFromEnv(ctx)
+
+	cancel()
+
+	if err != nil {
+		log.Fatalf("Failed to load secrets: %v", err)
+	}
+
 	// Initialize the server
 	server := server.NewServer()
 
@@ -54,12 +66,12 @@ func main() {
 
 	tlsStarted := false
 
-	_, err := os.Stat(certFile)
+	_, err = os.Stat(certFile)
 	if err == nil {
 		_, err := os.Stat(keyFile)
 		if err == nil {
 			err := server.ListenAndServeTLS(certFile, keyFile)
-			if err != nil {
+			if err != nil && !errors.Is(err, http.ErrServerClosed) {
 				log.Fatalf("Failed to start server with TLS: %v", err)
 			}
 
@@ -69,7 +81,7 @@ func main() {
 
 	if !tlsStarted {
 		err := server.ListenAndServe()
-		if err != nil {
+		if err != nil && !errors.Is(err, http.ErrServerClosed) {
 			log.Fatalf("Failed to start server: %v", err)
 		}
 	}
