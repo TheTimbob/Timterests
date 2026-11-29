@@ -79,5 +79,6 @@ Tests use `internal/storage/storagetest`, an S3 stub backed by a directory. `sto
 | `REPO_URL`                       | GitHub repo URL for footer link                                                  |
 | `FONTAWESOME_KIT_ID`             | FontAwesome kit ID; omit to disable icons                                        |
 | `SSL_CERT_FILE` / `SSL_KEY_FILE` | Optional TLS; server falls back to HTTP if absent                                |
+| `ORIGIN_SECRET`                  | CloudFront's `X-Origin-Secret` value; others get 403. Omit locally               |
 
 Load via `.env` file — `godotenv/autoload` is imported in `internal/server/server.go`. See `.env.example` for all available variables.

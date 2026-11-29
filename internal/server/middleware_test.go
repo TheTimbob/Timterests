@@ -11,7 +11,7 @@ import (
 	"timterests/internal/server"
 )
 
-func TestStaticCacheMiddlewareSetsLifetime(t *testing.T) {
+func TestCacheControlMiddlewareSetsAssetLifetime(t *testing.T) {
 	tests := []struct {
 		name         string
 		path         string
@@ -22,7 +22,7 @@ func TestStaticCacheMiddlewareSetsLifetime(t *testing.T) {
 		{"script gets the short lifetime", "/assets/js/buttons.js", "public, max-age=60"},
 	}
 
-	handler := server.StaticCacheMiddleware(http.FileServer(http.FS(web.Files)))
+	handler := server.CacheControlMiddleware(http.FileServer(http.FS(web.Files)))
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -37,6 +37,76 @@ func TestStaticCacheMiddlewareSetsLifetime(t *testing.T) {
 
 			if got := rec.Header().Get("Cache-Control"); got != tt.cacheControl {
 				t.Errorf("Cache-Control = %q, want %q", got, tt.cacheControl)
+			}
+		})
+	}
+}
+
+func TestCacheControlMiddlewareSetsPageLifetime(t *testing.T) {
+	tests := []struct {
+		name         string
+		path         string
+		cacheControl string
+	}{
+		{"public page is held at the edge only", "/article", "public, max-age=0, s-maxage=60"},
+		{"unlisted asset keeps the default lifetime", "/assets/site.webmanifest", "public, max-age=60"},
+		{"health is never stored", "/health", "no-store"},
+		{"login is never stored", "/login", "no-store"},
+		{"logout is never stored", "/logout", "no-store"},
+		{"auth callback is never stored", "/auth/callback", "no-store"},
+	}
+
+	handler := server.CacheControlMiddleware(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	}))
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			rec := httptest.NewRecorder()
+			req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, tt.path, nil)
+
+			handler.ServeHTTP(rec, req)
+
+			if got := rec.Header().Get("Cache-Control"); got != tt.cacheControl {
+				t.Errorf("Cache-Control = %q, want %q", got, tt.cacheControl)
+			}
+		})
+	}
+}
+
+func TestOriginSecretMiddleware(t *testing.T) {
+	tests := []struct {
+		name   string
+		secret string
+		path   string
+		header string
+		want   int
+	}{
+		{"open when no secret is configured", "", "/articles", "", http.StatusOK},
+		{"rejects a missing header", "s3cret", "/articles", "", http.StatusForbidden},
+		{"rejects a wrong header", "s3cret", "/articles", "wrong", http.StatusForbidden},
+		{"accepts the matching header", "s3cret", "/articles", "s3cret", http.StatusOK},
+		{"leaves health open for the readiness check", "s3cret", "/health", "", http.StatusOK},
+	}
+
+	ok := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	})
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			handler := server.OriginSecretMiddleware(tt.secret, ok)
+			rec := httptest.NewRecorder()
+			req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, tt.path, nil)
+
+			if tt.header != "" {
+				req.Header.Set("X-Origin-Secret", tt.header)
+			}
+
+			handler.ServeHTTP(rec, req)
+
+			if rec.Code != tt.want {
+				t.Errorf("status = %d, want %d", rec.Code, tt.want)
 			}
 		})
 	}

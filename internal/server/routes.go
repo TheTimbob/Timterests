@@ -1,6 +1,7 @@
 package server
 
 import (
+	"crypto/subtle"
 	"encoding/json"
 	"fmt"
 	"log"
@@ -14,35 +15,39 @@ import (
 	apperrors "timterests/internal/errors"
 )
 
-// Asset cache lifetimes. Filenames are not content-hashed, so changes only
+// Cache lifetimes. Filenames are not content-hashed, so changes only
 // propagate once the window lapses.
 //
 // Images and fonts are the heavy assets and rarely change, so they get a long
-// window. CSS and JS are small and edited often, and a long window there just
-// means staring at a stale stylesheet wondering why a fix did not land — so they
-// get barely any.
+// window. CSS and JS are edited often, so they get barely any. Public pages are
+// held at the edge only and the browser always revalidates. Admin routes and the
+// sign-in flow are never stored, because the edge cache does not key on cookies
+// and would hand one visitor's page to the next.
 const (
 	longCacheControl    = "public, max-age=604800"
 	defaultCacheControl = "public, max-age=60"
+	pageCacheControl    = "public, max-age=0, s-maxage=60"
+	noStoreCacheControl = "no-store"
 )
+
+const originSecretHeader = "X-Origin-Secret"
 
 // RegisterRoutes configures all HTTP routes and returns the handler.
 func (s *Server) RegisterRoutes() http.Handler {
 	mux := http.NewServeMux()
 
 	// Favicon Route
-	mux.Handle("/favicon.ico", staticCacheMiddleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	mux.Handle("/favicon.ico", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		http.ServeFileFS(w, r, web.Files, "assets/favicon.ico")
-	})))
+	}))
 
 	// Image Routes
-	mux.Handle("/storage/", staticCacheMiddleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	mux.Handle("/storage/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		web.ImageHandler(w, r, *s.Storage)
-	})))
+	}))
 
 	// Serve static files from the "web" directory
-	fileServer := http.FileServer(http.FS(web.Files))
-	mux.Handle("/assets/", staticCacheMiddleware(fileServer))
+	mux.Handle("/assets/", http.FileServer(http.FS(web.Files)))
 
 	// Home Routes
 	mux.Handle("/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -202,9 +207,9 @@ func (s *Server) RegisterRoutes() http.Handler {
 	}))
 	// Wrap: recovery is outermost so it catches panics from all inner middleware.
 	return recoveryMiddleware(
-		securityHeadersMiddleware(
-			s.corsMiddleware(s.maxBytesMiddleware(s.authContextMiddleware(mux))),
-		),
+		securityHeadersMiddleware(s.originSecretMiddleware(
+			s.corsMiddleware(s.maxBytesMiddleware(s.authContextMiddleware(cacheControlMiddleware(mux)))),
+		)),
 	)
 }
 
@@ -213,6 +218,8 @@ func (s *Server) RegisterRoutes() http.Handler {
 // remembering a guard clause; handlers keep their own checks for direct calls.
 func (s *Server) requireAuth(next http.HandlerFunc) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", noStoreCacheControl)
+
 		if !auth.IsAdmin(r.Context()) {
 			http.Redirect(w, r, "/login", http.StatusSeeOther)
 
@@ -290,25 +297,67 @@ func (s *Server) corsMiddleware(next http.Handler) http.Handler {
 	})
 }
 
-// staticCacheMiddleware gives embedded assets a freshness lifetime. embed.FS
-// reports a zero modtime, so without this they carry no cache headers at all
-// and the browser refetches them on every navigation.
-func staticCacheMiddleware(next http.Handler) http.Handler {
+// originSecretMiddleware rejects requests without CloudFront's secret header, except /health.
+func (s *Server) originSecretMiddleware(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if s.originSecret == "" || r.URL.Path == "/health" {
+			next.ServeHTTP(w, r)
+
+			return
+		}
+
+		got := r.Header.Get(originSecretHeader)
+		if subtle.ConstantTimeCompare([]byte(got), []byte(s.originSecret)) != 1 {
+			http.Error(w, http.StatusText(http.StatusForbidden), http.StatusForbidden)
+
+			return
+		}
+
+		next.ServeHTTP(w, r)
+	})
+}
+
+// cacheControlMiddleware sets a default Cache-Control that handlers may override.
+func cacheControlMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", cacheControlFor(r.URL.Path))
 		next.ServeHTTP(w, r)
 	})
 }
 
-// cacheControlFor picks a lifetime from the asset's extension. Images and fonts
-// change far less often than CSS and JS.
+// cacheControlFor picks the Cache-Control value for a request path.
 func cacheControlFor(urlPath string) string {
+	if isAssetPath(urlPath) {
+		return assetCacheControl(urlPath)
+	}
+
+	if isUncachedPath(urlPath) {
+		return noStoreCacheControl
+	}
+
+	return pageCacheControl
+}
+
+// assetCacheControl gives images and fonts the long lifetime and other assets the short one.
+func assetCacheControl(urlPath string) string {
 	switch strings.ToLower(path.Ext(urlPath)) {
 	case ".jpg", ".jpeg", ".png", ".gif", ".webp", ".svg", ".ico", ".woff", ".woff2":
 		return longCacheControl
 	default:
 		return defaultCacheControl
 	}
+}
+
+// isAssetPath reports whether urlPath serves a static asset or a public image.
+func isAssetPath(urlPath string) bool {
+	return strings.HasPrefix(urlPath, "/assets/") || strings.HasPrefix(urlPath, "/storage/") ||
+		urlPath == "/favicon.ico"
+}
+
+// isUncachedPath reports whether urlPath is the sign-in flow or the health check.
+func isUncachedPath(urlPath string) bool {
+	return strings.HasPrefix(urlPath, "/auth/") || urlPath == "/login" || urlPath == "/logout" ||
+		urlPath == "/health"
 }
 
 // HelloWorldHandler responds with a simple "Hello World" message ensuring server is running.
