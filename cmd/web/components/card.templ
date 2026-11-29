@@ -11,7 +11,7 @@ type Card struct {
 }
 
 templ (c Card) LargeCard() {
-	<div class="card-container" hx-get={ c.Get } hx-target="#main-content" hx-swap="innerHTML" hx-push-url="true" tabindex="0" role="link" aria-label={ c.Title }>
+	<a class="card-container" href={ templ.SafeURL(c.Get) } hx-boost="true" aria-label={ c.Title }>
         @c.renderImage(c.Title)
         <div class="card-content">
             @CardTitleContainer(c.Title, c.Subtitle)
@@ -21,11 +21,11 @@ templ (c Card) LargeCard() {
             @c.renderDate()
             @c.renderTags()
         </div>
-	</div>
+	</a>
 }
 
 templ (c Card) MiniCard() {
-	<div class="mini-card-container" hx-get={ c.Get } hx-target="#main-content" hx-swap="innerHTML" hx-push-url="true" tabindex="0" role="link" aria-label={ c.Title }>
+	<a class="mini-card-container" href={ templ.SafeURL(c.Get) } hx-boost="true" aria-label={ c.Title }>
         @c.renderImage(c.Title)
         <div class="card-content">
 			<div class="card-title-container">
@@ -34,17 +34,17 @@ templ (c Card) MiniCard() {
             @c.renderDate()
             @c.renderTags()
 		</div>
-	</div>
+	</a>
 }
 
 templ (c Card) LinkCard() {
-    <div class="link-item" hx-get={ c.Get } hx-target="#main-content" hx-swap="innerHTML" hx-push-url="true" tabindex="0" role="link" aria-label={ c.Title }>
+    <a class="link-item" href={ templ.SafeURL(c.Get) } hx-boost="true" aria-label={ c.Title }>
         if c.Date != "" {
             <p>{ c.Date } - { c.Title } </p>
         } else {
             <p>{ c.Title }</p>
         }
-    </div>
+    </a>
 }
 
 templ (c Card) renderImage(altText string) {

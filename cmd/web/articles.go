@@ -68,17 +68,7 @@ func GetArticleHandler(w http.ResponseWriter, r *http.Request, s storage.Storage
 				Body:  body,
 			}
 
-			var component templ.Component
-
-			if IsHTMXRequest(r) {
-				SetPartialResponseHeaders(w)
-
-				component = ArticleDisplay(dc)
-			} else {
-				component = ArticlePage(article, dc)
-			}
-
-			err = renderHTML(w, r, http.StatusOK, component)
+			err = renderHTML(w, r, http.StatusOK, ArticlePage(article, dc))
 			if err != nil {
 				HandleError(w, r, apperrors.RenderFailed(err), "GetArticleHandler", "render")
 

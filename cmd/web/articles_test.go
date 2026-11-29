@@ -87,7 +87,7 @@ func TestArticleListRendering(t *testing.T) {
 			t.Error("expected page-list element to be rendered, but it wasn't")
 		}
 		// Expect at least one article to be rendered.
-		if doc.Find(`div.card-container`).Length() == 0 {
+		if doc.Find(`a.card-container`).Length() == 0 {
 			t.Error("expected at least one article to be rendered, but none were")
 		}
 		// Expect the tag to contain the body of the tag filter.
@@ -115,7 +115,7 @@ func TestArticleListRendering(t *testing.T) {
 			t.Error("expected page-list element to be rendered, but it wasn't")
 		}
 		// Expect no articles to be rendered.
-		if doc.Find(`div.card-container`).Length() > 0 {
+		if doc.Find(`a.card-container`).Length() > 0 {
 			t.Error("expected no articles to be rendered, but some were")
 		}
 	})
@@ -138,50 +138,6 @@ func TestArticleRendering(t *testing.T) {
 		// Expect the title of the webpage to be present
 		if doc.Find("title").Length() == 0 {
 			t.Error("expected title element to be rendered, but it wasn't")
-		}
-
-		// Expect the article content to be present
-		if doc.Find("#article-container").Length() == 0 {
-			t.Error("expected article container to be rendered, but it wasn't")
-		}
-
-		// Expect headers to be present
-		if doc.Find("h1").Length() == 0 {
-			t.Error("expected h1 element to be rendered, but it wasn't")
-		}
-
-		if doc.Find("h2").Length() == 0 {
-			t.Error("expected h2 element to be rendered, but it wasn't")
-		}
-
-		// Expect the reading time estimate to be present and formatted correctly.
-		readingTime := doc.Find("#article-container p.card-date").First().Text()
-		if readingTime == "" {
-			t.Error("expected reading time element to be rendered, but it wasn't")
-		}
-
-		if !strings.HasSuffix(readingTime, " min read") {
-			t.Errorf("expected reading time to match \"X min read\", got %q", readingTime)
-		}
-	})
-
-	t.Run("render article display only", func(t *testing.T) {
-		req := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/article?id=0", nil)
-		rec := httptest.NewRecorder()
-
-		// Set HTMX header for partial rendering
-		req.Header.Set("Hx-Request", "true")
-
-		web.GetArticleHandler(rec, req, *s, "0")
-
-		doc, err := goquery.NewDocumentFromReader(rec.Body)
-		if err != nil {
-			t.Fatalf("failed to read template: %v", err)
-		}
-
-		// Expect the full page title to NOT be rendered
-		if doc.Find("title").Length() > 0 {
-			t.Error("expected title element to not be rendered, but it was")
 		}
 
 		// Expect the article content to be present
@@ -295,7 +251,7 @@ func TestArticlesGridDesign(t *testing.T) {
 			t.Fatalf("failed to parse response: %v", err)
 		}
 
-		if doc.Find("div.link-item").Length() == 0 {
+		if doc.Find("a.link-item").Length() == 0 {
 			t.Error("expected link-item elements for links design, but found none")
 		}
 	})

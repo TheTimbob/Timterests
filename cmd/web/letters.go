@@ -72,8 +72,6 @@ func GetLetterHandler(w http.ResponseWriter, r *http.Request, s storage.Storage,
 		return
 	}
 
-	var component templ.Component
-
 	for _, letter := range letters {
 		if letter.ID == letterID {
 			body, err := s.GetDocumentBody(r.Context(), letter.S3Key)
@@ -89,15 +87,7 @@ func GetLetterHandler(w http.ResponseWriter, r *http.Request, s storage.Storage,
 				Body:  body,
 			}
 
-			if IsHTMXRequest(r) {
-				SetPartialResponseHeaders(w)
-
-				component = LetterDisplay(dc, authenticated)
-			} else {
-				component = LetterPage(dc, authenticated)
-			}
-
-			err = renderHTML(w, r, http.StatusOK, component)
+			err = renderHTML(w, r, http.StatusOK, LetterPage(dc, authenticated))
 			if err != nil {
 				HandleError(w, r, apperrors.RenderFailed(err), "GetLetterHandler", "render")
 

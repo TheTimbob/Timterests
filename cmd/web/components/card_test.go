@@ -173,3 +173,25 @@ func TestCardTitleContainer(t *testing.T) {
 		}
 	}
 }
+
+// Cards navigate with hx-boost against the real page URL, so a click and a deep link get the same response.
+func TestCardsAreBoostedLinks(t *testing.T) {
+	t.Parallel()
+
+	c := components.Card{Title: "Boosted", Get: "/article?id=1"}
+
+	for name, html := range map[string]string{
+		"LargeCard": render(t, c.LargeCard()),
+		"MiniCard":  render(t, c.MiniCard()),
+		"LinkCard":  render(t, c.LinkCard()),
+	} {
+		if !strings.Contains(html, `<a class=`) || !strings.Contains(html, `href="/article?id=1"`) ||
+			!strings.Contains(html, `hx-boost="true"`) {
+			t.Errorf("%s: expected a boosted link to /article?id=1, got %s", name, html)
+		}
+
+		if strings.Contains(html, "hx-get") {
+			t.Errorf("%s: expected no hx-get, got %s", name, html)
+		}
+	}
+}

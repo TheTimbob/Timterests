@@ -68,17 +68,7 @@ func GetReadingListBook(w http.ResponseWriter, r *http.Request, s storage.Storag
 				Body:  body,
 			}
 
-			var component templ.Component
-
-			if IsHTMXRequest(r) {
-				SetPartialResponseHeaders(w)
-
-				component = BookDisplay(book, dc)
-			} else {
-				component = BookPage(book, dc)
-			}
-
-			err = renderHTML(w, r, http.StatusOK, component)
+			err = renderHTML(w, r, http.StatusOK, BookPage(book, dc))
 			if err != nil {
 				HandleError(w, r, apperrors.RenderFailed(err), "GetReadingListBook", "render")
 

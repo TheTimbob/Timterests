@@ -68,17 +68,7 @@ func GetProjectHandler(w http.ResponseWriter, r *http.Request, s storage.Storage
 				Body:  body,
 			}
 
-			var component templ.Component
-
-			if IsHTMXRequest(r) {
-				SetPartialResponseHeaders(w)
-
-				component = ProjectDisplay(dc, project.Repository, project.Timespan())
-			} else {
-				component = ProjectPage(project, dc, project.Repository, project.Timespan())
-			}
-
-			err = renderHTML(w, r, http.StatusOK, component)
+			err = renderHTML(w, r, http.StatusOK, ProjectPage(project, dc, project.Repository, project.Timespan()))
 			if err != nil {
 				HandleError(w, r, apperrors.RenderFailed(err), "GetProjectHandler", "render")
 
