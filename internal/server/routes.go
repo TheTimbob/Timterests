@@ -189,9 +189,6 @@ func (s *Server) RegisterRoutes() http.Handler {
 	mux.Handle("/articles/{slug}", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		web.GetArticleHandler(w, r, *s.Storage, r.PathValue("slug"))
 	}))
-	mux.Handle("/article", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		web.LegacyArticleRedirect(w, r, *s.Storage, r.URL.Query().Get("id"))
-	}))
 	// Projects Routes
 	mux.Handle("/projects", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		design := r.URL.Query().Get("design")
@@ -205,9 +202,6 @@ func (s *Server) RegisterRoutes() http.Handler {
 	}))
 	mux.Handle("/projects/{slug}", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		web.GetProjectHandler(w, r, *s.Storage, r.PathValue("slug"))
-	}))
-	mux.Handle("/project", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		web.LegacyProjectRedirect(w, r, *s.Storage, r.URL.Query().Get("id"))
 	}))
 	// Reading List Routes
 	mux.Handle("/reading-list", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -223,9 +217,6 @@ func (s *Server) RegisterRoutes() http.Handler {
 	mux.Handle("/reading-list/{slug}", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		web.GetReadingListBook(w, r, *s.Storage, r.PathValue("slug"))
 	}))
-	mux.Handle("/book", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		web.LegacyBookRedirect(w, r, *s.Storage, r.URL.Query().Get("id"))
-	}))
 	// Letter Routes
 	// Letters are private, so both routes are gated like the admin pages.
 	mux.Handle("/letters", s.requireAuth(func(w http.ResponseWriter, r *http.Request) {
@@ -240,9 +231,6 @@ func (s *Server) RegisterRoutes() http.Handler {
 	}))
 	mux.Handle("/letters/{slug}", s.requireAuth(func(w http.ResponseWriter, r *http.Request) {
 		web.GetLetterHandler(w, r, *s.Storage, r.PathValue("slug"), s.auth)
-	}))
-	mux.Handle("/letter", s.requireAuth(func(w http.ResponseWriter, r *http.Request) {
-		web.LegacyLetterRedirect(w, r, *s.Storage, r.URL.Query().Get("id"), s.auth)
 	}))
 	// Wrap: recovery is outermost so it catches panics from all inner middleware.
 	return recoveryMiddleware(
