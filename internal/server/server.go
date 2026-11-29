@@ -17,10 +17,11 @@ import (
 
 // Server provides HTTP server configuration with storage backend.
 type Server struct {
-	port    int
-	Storage *storage.Storage
-	auth    *auth.Auth
-	oidc    *auth.OIDC
+	port         int
+	Storage      *storage.Storage
+	auth         *auth.Auth
+	oidc         *auth.OIDC
+	originSecret string
 }
 
 // NewServer creates and configures a new HTTP server instance backed by the configured S3 bucket.
@@ -53,10 +54,11 @@ func NewServerWithStorage(store *storage.Storage) *http.Server {
 	authInstance := auth.NewAuth(os.Getenv("SESSION_NAME"), sessionKey)
 
 	NewServer := &Server{
-		port:    port,
-		Storage: store,
-		auth:    authInstance,
-		oidc:    auth.NewOIDC(auth.OIDCConfigFromEnv(), authInstance),
+		port:         port,
+		Storage:      store,
+		auth:         authInstance,
+		oidc:         auth.NewOIDC(auth.OIDCConfigFromEnv(), authInstance),
+		originSecret: os.Getenv("ORIGIN_SECRET"),
 	}
 
 	// Declare Server config

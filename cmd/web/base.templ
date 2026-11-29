@@ -163,6 +163,7 @@ templ Base(activePage string, metas ...MetaProps) {
 			<meta name="viewport" content="width=device-width,initial-scale=1"/>
 			<title>{ resolvedMeta(activePage, metas).Title }</title>
 			@headMeta(activePage, resolvedMeta(activePage, metas))
+			<meta name="htmx-config" content={ `{"getCacheBusterParam":true}` }/>
 			<script src="/assets/js/htmx.min.js"></script>
 			<script src="/assets/js/dark-mode.js"></script>
 			<script src="/assets/js/buttons.js"></script>

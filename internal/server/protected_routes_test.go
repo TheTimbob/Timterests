@@ -56,6 +56,10 @@ func TestProtectedRoutesRedirectWhenSignedOut(t *testing.T) {
 				if loc := rec.Header().Get("Location"); loc != "/login" {
 					t.Errorf("%s %s: expected redirect to /login, got %q", method, route, loc)
 				}
+
+				if cc := rec.Header().Get("Cache-Control"); cc != "no-store" {
+					t.Errorf("%s %s: redirect must not be cached, got %q", method, route, cc)
+				}
 			}
 		})
 	}

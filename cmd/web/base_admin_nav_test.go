@@ -89,3 +89,13 @@ func TestAuthContextRoundTrip(t *testing.T) {
 		t.Error("expected the stored auth state to survive on the request context")
 	}
 }
+
+// HTMX GETs must carry a cache-buster so a cached full page is never swapped in as a partial.
+func TestBaseEnablesHTMXCacheBuster(t *testing.T) {
+	doc := renderBase(t, context.Background())
+
+	content, _ := doc.Find(`meta[name="htmx-config"]`).Attr("content")
+	if content != `{"getCacheBusterParam":true}` {
+		t.Errorf("htmx-config = %q, want the cache-buster enabled", content)
+	}
+}
