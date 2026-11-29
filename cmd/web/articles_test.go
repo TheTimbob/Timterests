@@ -47,10 +47,7 @@ func TestArticleListRendering(t *testing.T) {
 		req := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/articles", nil)
 		rec := httptest.NewRecorder()
 
-		// Set the HX-Request header to trigger partial rendering
-		req.Header.Set("Hx-Request", "true")
-
-		web.ArticlesPageHandler(rec, req, *s, "all", "list")
+		web.ArticlesListHandler(rec, req, *s, "all", "list")
 
 		doc, err := goquery.NewDocumentFromReader(rec.Body)
 		if err != nil {

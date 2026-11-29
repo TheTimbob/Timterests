@@ -11,8 +11,8 @@ templ ReadingListPage(readingLists []model.ReadingList, tags []string, design st
 			<div class="header-controls">
 				<h1 class="category-title">Reading List</h1>
                 <div>
-                    @components.FilterTags("/reading-list", tags)
-                    @components.FilterDesign("/reading-list", design)
+                    @components.FilterTags("/reading-list/list", tags)
+                    @components.FilterDesign("/reading-list/list", design)
                 </div>
 			</div>
 			@ReadingListList(readingLists, design)

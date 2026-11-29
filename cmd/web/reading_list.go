@@ -9,15 +9,11 @@ import (
 	"timterests/internal/model"
 	"timterests/internal/service"
 	"timterests/internal/storage"
-
-	"github.com/a-h/templ"
 )
 
+// ReadingListPageHandler renders the full reading list page.
 func ReadingListPageHandler(w http.ResponseWriter, r *http.Request, s storage.Storage, currentTag, design string) {
-	var (
-		component templ.Component
-		tags      []string
-	)
+	var tags []string
 
 	books, err := service.ListBooks(r.Context(), s, currentTag)
 	if err != nil {
@@ -31,17 +27,24 @@ func ReadingListPageHandler(w http.ResponseWriter, r *http.Request, s storage.St
 		tags = storage.GetTags(v, tags)
 	}
 
-	if IsHTMXRequest(r) {
-		SetPartialResponseHeaders(w)
-
-		component = ReadingListList(books, design)
-	} else {
-		component = ReadingListPage(books, tags, design)
-	}
-
-	err = renderHTML(w, r, http.StatusOK, component)
+	err = renderHTML(w, r, http.StatusOK, ReadingListPage(books, tags, design))
 	if err != nil {
 		HandleError(w, r, apperrors.RenderFailed(err), "ReadingListPageHandler", "render")
+	}
+}
+
+// ReadingListListHandler renders just the book list, for the page's filter controls.
+func ReadingListListHandler(w http.ResponseWriter, r *http.Request, s storage.Storage, currentTag, design string) {
+	books, err := service.ListBooks(r.Context(), s, currentTag)
+	if err != nil {
+		HandleError(w, r, apperrors.StorageFailed(err), "ReadingListListHandler", "listBooks")
+
+		return
+	}
+
+	err = renderHTML(w, r, http.StatusOK, ReadingListList(books, design))
+	if err != nil {
+		HandleError(w, r, apperrors.RenderFailed(err), "ReadingListListHandler", "render")
 	}
 }
 

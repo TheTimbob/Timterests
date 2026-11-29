@@ -9,15 +9,11 @@ import (
 	"timterests/internal/model"
 	"timterests/internal/service"
 	"timterests/internal/storage"
-
-	"github.com/a-h/templ"
 )
 
+// ArticlesPageHandler renders the full articles page.
 func ArticlesPageHandler(w http.ResponseWriter, r *http.Request, s storage.Storage, currentTag, design string) {
-	var (
-		component templ.Component
-		tags      []string
-	)
+	var tags []string
 
 	articles, err := service.ListArticles(r.Context(), s, currentTag)
 	if err != nil {
@@ -31,17 +27,24 @@ func ArticlesPageHandler(w http.ResponseWriter, r *http.Request, s storage.Stora
 		tags = storage.GetTags(v, tags)
 	}
 
-	if IsHTMXRequest(r) {
-		SetPartialResponseHeaders(w)
-
-		component = ArticlesList(articles, design)
-	} else {
-		component = ArticlesListPage(articles, tags, design)
-	}
-
-	err = renderHTML(w, r, http.StatusOK, component)
+	err = renderHTML(w, r, http.StatusOK, ArticlesListPage(articles, tags, design))
 	if err != nil {
 		HandleError(w, r, apperrors.RenderFailed(err), "ArticlesPageHandler", "render")
+	}
+}
+
+// ArticlesListHandler renders just the article list, for the page's filter controls.
+func ArticlesListHandler(w http.ResponseWriter, r *http.Request, s storage.Storage, currentTag, design string) {
+	articles, err := service.ListArticles(r.Context(), s, currentTag)
+	if err != nil {
+		HandleError(w, r, apperrors.StorageFailed(err), "ArticlesListHandler", "listArticles")
+
+		return
+	}
+
+	err = renderHTML(w, r, http.StatusOK, ArticlesList(articles, design))
+	if err != nil {
+		HandleError(w, r, apperrors.RenderFailed(err), "ArticlesListHandler", "render")
 	}
 }
 

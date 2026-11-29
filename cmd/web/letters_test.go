@@ -51,10 +51,7 @@ func TestLetterListRendering(t *testing.T) {
 		// Add authentication cookie
 		addAuthCookie(req)
 
-		// Set the HX-Request header to trigger partial rendering
-		req.Header.Set("Hx-Request", "true")
-
-		web.LettersPageHandler(rec, req, *s, "all", "list", a)
+		web.LettersListHandler(rec, req, *s, "all", "list", a)
 
 		doc, err := goquery.NewDocumentFromReader(rec.Body)
 		if err != nil {

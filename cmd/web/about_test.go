@@ -39,20 +39,40 @@ func TestAboutHandler(t *testing.T) {
 		}
 	})
 
-	t.Run("returns bio tab partial for HTMX request", func(t *testing.T) {
-		req := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/about?tab=bio", nil)
+	t.Run("ignores the tab param on the page route", func(t *testing.T) {
+		req := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/about?tab=skills", nil)
 		rec := httptest.NewRecorder()
 
 		web.AboutHandler(rec, req, *s)
 
-		if rec.Code != http.StatusOK {
-			t.Errorf("expected status 200, got %d", rec.Code)
-		}
-
-		if !strings.Contains(rec.Body.String(), "about-profile") {
-			t.Error("expected bio tab to contain profile card")
+		if !strings.Contains(rec.Body.String(), "<title>") {
+			t.Error("expected the full about page")
 		}
 	})
+}
+
+func TestAboutTabHandler(t *testing.T) {
+	s := testSetup(t, context.Background())
+
+	for tab, want := range map[string]string{
+		"bio":       "about-profile",
+		"skills":    `id="skills"`,
+		"work":      `id="work"`,
+		"education": `id="education"`,
+		"unknown":   "about-profile",
+	} {
+		t.Run(tab, func(t *testing.T) {
+			req := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/about/tab?tab="+tab, nil)
+			rec := httptest.NewRecorder()
+
+			web.AboutTabHandler(rec, req, *s, tab)
+
+			body := rec.Body.String()
+			if rec.Code != http.StatusOK || !strings.Contains(body, want) || strings.Contains(body, "<title>") {
+				t.Errorf("expected only the %s tab (%s), got status %d", tab, want, rec.Code)
+			}
+		})
+	}
 }
 
 func TestAboutForm(t *testing.T) {

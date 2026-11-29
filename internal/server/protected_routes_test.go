@@ -24,6 +24,7 @@ func protectedRoutes() []string {
 		"/download",
 		"/download/new",
 		"/letters",
+		"/letters/list",
 		"/letter",
 	}
 }

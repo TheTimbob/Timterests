@@ -49,10 +49,7 @@ func TestProjectListRendering(t *testing.T) {
 		req := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/projects", nil)
 		rec := httptest.NewRecorder()
 
-		// Set the HX-Request header to trigger partial rendering
-		req.Header.Set("Hx-Request", "true")
-
-		web.ProjectsPageHandler(rec, req, *s, "all", "list")
+		web.ProjectsListHandler(rec, req, *s, "all", "list")
 
 		doc, err := goquery.NewDocumentFromReader(rec.Body)
 		if err != nil {

@@ -149,6 +149,9 @@ func (s *Server) RegisterRoutes() http.Handler {
 	mux.Handle("/about", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		web.AboutHandler(w, r, *s.Storage)
 	}))
+	mux.Handle("/about/tab", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		web.AboutTabHandler(w, r, *s.Storage, r.URL.Query().Get("tab"))
+	}))
 
 	// Login Routes
 	mux.Handle("/login", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -170,6 +173,11 @@ func (s *Server) RegisterRoutes() http.Handler {
 		tag := r.URL.Query().Get("tag")
 		web.ArticlesPageHandler(w, r, *s.Storage, tag, design)
 	}))
+	mux.Handle("/articles/list", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		design := r.URL.Query().Get("design")
+		tag := r.URL.Query().Get("tag")
+		web.ArticlesListHandler(w, r, *s.Storage, tag, design)
+	}))
 	mux.Handle("/article", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		articleID := r.URL.Query().Get("id")
 		web.GetArticleHandler(w, r, *s.Storage, articleID)
@@ -179,6 +187,11 @@ func (s *Server) RegisterRoutes() http.Handler {
 		design := r.URL.Query().Get("design")
 		tag := r.URL.Query().Get("tag")
 		web.ProjectsPageHandler(w, r, *s.Storage, tag, design)
+	}))
+	mux.Handle("/projects/list", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		design := r.URL.Query().Get("design")
+		tag := r.URL.Query().Get("tag")
+		web.ProjectsListHandler(w, r, *s.Storage, tag, design)
 	}))
 	mux.Handle("/project", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		projectID := r.URL.Query().Get("id")
@@ -190,6 +203,11 @@ func (s *Server) RegisterRoutes() http.Handler {
 		tag := r.URL.Query().Get("tag")
 		web.ReadingListPageHandler(w, r, *s.Storage, tag, design)
 	}))
+	mux.Handle("/reading-list/list", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		design := r.URL.Query().Get("design")
+		tag := r.URL.Query().Get("tag")
+		web.ReadingListListHandler(w, r, *s.Storage, tag, design)
+	}))
 	mux.Handle("/book", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		articleID := r.URL.Query().Get("id")
 		web.GetReadingListBook(w, r, *s.Storage, articleID)
@@ -200,6 +218,11 @@ func (s *Server) RegisterRoutes() http.Handler {
 		design := r.URL.Query().Get("design")
 		tag := r.URL.Query().Get("tag")
 		web.LettersPageHandler(w, r, *s.Storage, tag, design, s.auth)
+	}))
+	mux.Handle("/letters/list", s.requireAuth(func(w http.ResponseWriter, r *http.Request) {
+		design := r.URL.Query().Get("design")
+		tag := r.URL.Query().Get("tag")
+		web.LettersListHandler(w, r, *s.Storage, tag, design, s.auth)
 	}))
 	mux.Handle("/letter", s.requireAuth(func(w http.ResponseWriter, r *http.Request) {
 		letterID := r.URL.Query().Get("id")
