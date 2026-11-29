@@ -21,7 +21,7 @@ templ AdminDocumentsDisplay(params AdminDocumentsParams) {
 templ AdminDocumentsTable(params AdminDocumentsParams) {
 	<div id="documents-table-wrapper" class="card-container-static">
 		<form
-			hx-get="/admin/documents"
+			hx-get="/admin/documents/table"
 			hx-target="#documents-table-wrapper"
 			hx-swap="outerHTML"
 			class="admin-search-form"
@@ -115,11 +115,11 @@ templ AdminDocumentsTable(params AdminDocumentsParams) {
 		if params.TotalPages > 1 {
 			<div class="admin-pagination">
 				if params.Page > 1 {
-					<a href={ templ.SafeURL(buildDocumentsURL(params, params.SortBy, params.SortDir, params.Page-1)) } class="button button-sm" hx-get={ buildDocumentsURL(params, params.SortBy, params.SortDir, params.Page-1) } hx-target="#documents-table-wrapper" hx-swap="outerHTML">← Previous</a>
+					<a href={ templ.SafeURL(buildDocumentsURL(params, params.SortBy, params.SortDir, params.Page-1)) } class="button button-sm" hx-get={ buildDocumentsTableURL(params, params.SortBy, params.SortDir, params.Page-1) } hx-target="#documents-table-wrapper" hx-swap="outerHTML">← Previous</a>
 	}
 				<span class="admin-page-info">Page { strconv.Itoa(params.Page) } of { strconv.Itoa(params.TotalPages) }</span>
 				if params.Page < params.TotalPages {
-					<a href={ templ.SafeURL(buildDocumentsURL(params, params.SortBy, params.SortDir, params.Page+1)) } class="button button-sm" hx-get={ buildDocumentsURL(params, params.SortBy, params.SortDir, params.Page+1) } hx-target="#documents-table-wrapper" hx-swap="outerHTML">Next →</a>
+					<a href={ templ.SafeURL(buildDocumentsURL(params, params.SortBy, params.SortDir, params.Page+1)) } class="button button-sm" hx-get={ buildDocumentsTableURL(params, params.SortBy, params.SortDir, params.Page+1) } hx-target="#documents-table-wrapper" hx-swap="outerHTML">Next →</a>
 				}
 			</div>
 		}
@@ -129,11 +129,11 @@ templ AdminDocumentsTable(params AdminDocumentsParams) {
 templ adminSortLink(field, label string, params AdminDocumentsParams) {
 	if params.SortBy == field {
 		if params.SortDir == "asc" {
-			<a href={ templ.SafeURL(buildDocumentsURL(params, field, "desc", 1)) } hx-get={ buildDocumentsURL(params, field, "desc", 1) } hx-target="#documents-table-wrapper" hx-swap="outerHTML">{ label } ▲</a>
+			<a href={ templ.SafeURL(buildDocumentsURL(params, field, "desc", 1)) } hx-get={ buildDocumentsTableURL(params, field, "desc", 1) } hx-target="#documents-table-wrapper" hx-swap="outerHTML">{ label } ▲</a>
 		} else {
-			<a href={ templ.SafeURL(buildDocumentsURL(params, field, "asc", 1)) } hx-get={ buildDocumentsURL(params, field, "asc", 1) } hx-target="#documents-table-wrapper" hx-swap="outerHTML">{ label } ▼</a>
+			<a href={ templ.SafeURL(buildDocumentsURL(params, field, "asc", 1)) } hx-get={ buildDocumentsTableURL(params, field, "asc", 1) } hx-target="#documents-table-wrapper" hx-swap="outerHTML">{ label } ▼</a>
 		}
 	} else {
-		<a href={ templ.SafeURL(buildDocumentsURL(params, field, "asc", 1)) } hx-get={ buildDocumentsURL(params, field, "asc", 1) } hx-target="#documents-table-wrapper" hx-swap="outerHTML">{ label }</a>
+		<a href={ templ.SafeURL(buildDocumentsURL(params, field, "asc", 1)) } hx-get={ buildDocumentsTableURL(params, field, "asc", 1) } hx-target="#documents-table-wrapper" hx-swap="outerHTML">{ label }</a>
 	}
 }

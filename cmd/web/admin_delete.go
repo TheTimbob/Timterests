@@ -56,7 +56,7 @@ func DeleteDocumentHandler(w http.ResponseWriter, r *http.Request, s storage.Sto
 	}
 
 	// Re-render the table so the row disappears without a full page reload.
-	AdminDocumentsPageHandler(w, r, s, a)
+	AdminDocumentsTableHandler(w, r, s, a)
 }
 
 // validDocumentKey checks the key names a document in a known content directory.

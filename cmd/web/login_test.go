@@ -4,7 +4,6 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
-	"strings"
 	"testing"
 
 	"timterests/cmd/web"
@@ -51,7 +50,7 @@ func TestLoginHandler(t *testing.T) {
 		}
 	})
 
-	t.Run("renders partial login container on HTMX GET", func(t *testing.T) {
+	t.Run("renders the full page on HTMX GET from a boosted link", func(t *testing.T) {
 		enableOIDC(t)
 
 		req := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/login", nil)
@@ -70,20 +69,8 @@ func TestLoginHandler(t *testing.T) {
 			t.Fatalf("failed to parse response: %v", err)
 		}
 
-		if doc.Find("title").Length() > 0 {
-			t.Error("expected no title element for partial render")
-		}
-
-		if doc.Find("a[href='/auth/login']").Length() == 0 {
-			t.Error("expected the Google sign-in link in partial")
-		}
-
-		if cc := rec.Header().Get("Cache-Control"); !strings.Contains(cc, "no-store") {
-			t.Errorf("expected Cache-Control to contain no-store, got %q", cc)
-		}
-
-		if vary := rec.Header().Get("Vary"); !strings.Contains(vary, "HX-Request") {
-			t.Errorf("expected Vary to contain HX-Request, got %q", vary)
+		if doc.Find("title").Length() == 0 {
+			t.Error("expected the full login page")
 		}
 	})
 }

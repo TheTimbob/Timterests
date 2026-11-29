@@ -69,14 +69,13 @@ func TestAdminDocumentsPageHandler(t *testing.T) {
 		}
 	})
 
-	t.Run("renders partial table on HTMX request", func(t *testing.T) {
-		req := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/admin/documents", nil)
+	t.Run("renders just the table from the table route", func(t *testing.T) {
+		req := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/admin/documents/table", nil)
 		rec := httptest.NewRecorder()
 
 		addAuthCookie(req)
-		req.Header.Set("Hx-Request", "true")
 
-		web.AdminDocumentsPageHandler(rec, req, *s, a)
+		web.AdminDocumentsTableHandler(rec, req, *s, a)
 
 		if rec.Code != http.StatusOK {
 			t.Errorf("expected status 200, got %d", rec.Code)
@@ -93,14 +92,6 @@ func TestAdminDocumentsPageHandler(t *testing.T) {
 
 		if doc.Find(`[id="documents-table-wrapper"]`).Length() == 0 {
 			t.Error("expected documents-table-wrapper, but it wasn't found")
-		}
-
-		if cc := rec.Header().Get("Cache-Control"); !strings.Contains(cc, "no-store") {
-			t.Errorf("expected Cache-Control to contain no-store, got %q", cc)
-		}
-
-		if vary := rec.Header().Get("Vary"); !strings.Contains(vary, "HX-Request") {
-			t.Errorf("expected Vary to contain HX-Request, got %q", vary)
 		}
 	})
 
