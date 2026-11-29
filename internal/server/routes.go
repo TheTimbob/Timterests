@@ -20,9 +20,9 @@ import (
 //
 // Images and fonts are the heavy assets and rarely change, so they get a long
 // window. CSS and JS are edited often, so they get barely any. Public pages are
-// held at the edge only and the browser always revalidates. Anything served to
-// a session is never stored, because the edge cache does not key on cookies and
-// would hand one visitor's page to the next.
+// held at the edge only and the browser always revalidates. Admin routes and the
+// sign-in flow are never stored, because the edge cache does not key on cookies
+// and would hand one visitor's page to the next.
 const (
 	longCacheControl    = "public, max-age=604800"
 	defaultCacheControl = "public, max-age=60"
@@ -320,18 +320,18 @@ func (s *Server) originSecretMiddleware(next http.Handler) http.Handler {
 // cacheControlMiddleware sets a default Cache-Control that handlers may override.
 func cacheControlMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Cache-Control", cacheControlFor(r.URL.Path, auth.IsAdmin(r.Context())))
+		w.Header().Set("Cache-Control", cacheControlFor(r.URL.Path))
 		next.ServeHTTP(w, r)
 	})
 }
 
-// cacheControlFor picks the Cache-Control value for a request path and auth state.
-func cacheControlFor(urlPath string, admin bool) string {
+// cacheControlFor picks the Cache-Control value for a request path.
+func cacheControlFor(urlPath string) string {
 	if isAssetPath(urlPath) {
 		return assetCacheControl(urlPath)
 	}
 
-	if admin || isUncachedPath(urlPath) {
+	if isUncachedPath(urlPath) {
 		return noStoreCacheControl
 	}
 

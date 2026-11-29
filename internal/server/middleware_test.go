@@ -8,7 +8,6 @@ import (
 	"testing"
 
 	"timterests/cmd/web"
-	"timterests/internal/auth"
 	"timterests/internal/server"
 )
 
@@ -47,18 +46,14 @@ func TestCacheControlMiddlewareSetsPageLifetime(t *testing.T) {
 	tests := []struct {
 		name         string
 		path         string
-		admin        bool
 		cacheControl string
 	}{
-		{"public page is held at the edge only", "/article", false, "public, max-age=0, s-maxage=60"},
-		{"page for an admin is never stored", "/article", true, "no-store"},
-		{"stylesheet for an admin keeps its lifetime", "/assets/css/styles.css", true, "public, max-age=60"},
-		{"unlisted asset for an admin keeps its lifetime", "/assets/site.webmanifest", true, "public, max-age=60"},
-		{"image for an admin keeps its lifetime", "/storage/images/a.png", true, "public, max-age=604800"},
-		{"health is never stored", "/health", false, "no-store"},
-		{"login is never stored", "/login", false, "no-store"},
-		{"logout is never stored", "/logout", false, "no-store"},
-		{"auth callback is never stored", "/auth/callback", false, "no-store"},
+		{"public page is held at the edge only", "/article", "public, max-age=0, s-maxage=60"},
+		{"unlisted asset keeps the default lifetime", "/assets/site.webmanifest", "public, max-age=60"},
+		{"health is never stored", "/health", "no-store"},
+		{"login is never stored", "/login", "no-store"},
+		{"logout is never stored", "/logout", "no-store"},
+		{"auth callback is never stored", "/auth/callback", "no-store"},
 	}
 
 	handler := server.CacheControlMiddleware(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -67,9 +62,8 @@ func TestCacheControlMiddlewareSetsPageLifetime(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			ctx := auth.WithAuthenticated(t.Context(), tt.admin)
 			rec := httptest.NewRecorder()
-			req := httptest.NewRequestWithContext(ctx, http.MethodGet, tt.path, nil)
+			req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, tt.path, nil)
 
 			handler.ServeHTTP(rec, req)
 
