@@ -58,7 +58,7 @@ One URL, one response. Handlers never branch on `HX-Request`, because CloudFront
 
 ### Section Visibility
 
-Each section (articles, projects, reading-list, about, letters) is `public` or `admin`, set in `settings/sections.yaml` in the bucket (`internal/sections`); `storage/testdata/settings/sections.yaml` is a sample. Only a section set to `public` is public: one left out of the file, or a missing or unreadable file, means admin-only. Home is not a section and is always public. Every server caches the file for 30 minutes.
+Each section (articles, projects, reading-list, about, letters) is `public` or `admin`, set in `settings/sections.yaml` in the bucket (`internal/sections`); `storage/testdata/settings/sections.yaml` is a sample. Only a section set to `public` is public: one left out of the file, or a missing or unreadable file, means admin-only. Home is not a section and is always public. Every server caches the file for 30 minutes. Toggle sections from the Sections form on `/admin` (`POST /admin/sections`). Saving updates that server at once; other servers pick it up within 30 minutes.
 
 Routes go through `s.section(name, ...)`. An admin section returns 404 to everyone but an admin and is always `no-store`, so the edge never caches one response for the other. RSS follows articles.
 

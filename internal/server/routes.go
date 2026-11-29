@@ -68,6 +68,10 @@ func (s *Server) RegisterRoutes() http.Handler {
 		web.AdminPageHandler(w, r, s.auth)
 	}))
 
+	mux.Handle("/admin/sections", s.requireAuth(func(w http.ResponseWriter, r *http.Request) {
+		web.AdminSectionsHandler(w, r, s.sections, s.auth)
+	}))
+
 	mux.Handle("/admin/documents", s.requireAuth(func(w http.ResponseWriter, r *http.Request) {
 		web.AdminDocumentsPageHandler(w, r, *s.Storage, s.auth)
 	}))

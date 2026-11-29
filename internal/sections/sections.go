@@ -4,10 +4,14 @@ package sections
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log"
+	"maps"
 	"slices"
 	"sync"
 	"time"
+
+	"gopkg.in/yaml.v2"
 
 	"timterests/internal/storage"
 )
@@ -22,6 +26,9 @@ const (
 
 	cacheTTL = 30 * time.Minute
 )
+
+// ErrNotLoaded means the stored settings could not be read, so saving would overwrite them blind.
+var ErrNotLoaded = errors.New("section settings have not loaded")
 
 // Settings maps a section name to its visibility.
 type Settings map[string]string
@@ -100,4 +107,35 @@ func (st *Store) Get(ctx context.Context) Settings {
 	st.loadedAt = time.Now()
 
 	return loaded
+}
+
+// Save validates and writes the settings and updates this server's copy, refusing until they have loaded.
+func (st *Store) Save(ctx context.Context, s Settings) error {
+	for name, v := range s {
+		if !slices.Contains(Names(), name) || (v != Public && v != Admin) {
+			return fmt.Errorf("invalid visibility %q for section %q", v, name)
+		}
+	}
+
+	out, err := yaml.Marshal(s)
+	if err != nil {
+		return fmt.Errorf("encoding section settings: %w", err)
+	}
+
+	st.mu.Lock()
+	defer st.mu.Unlock()
+
+	if st.settings == nil {
+		return ErrNotLoaded
+	}
+
+	err = st.storage.WriteFile(ctx, Key, out)
+	if err != nil {
+		return fmt.Errorf("saving section settings: %w", err)
+	}
+
+	st.settings = maps.Clone(s)
+	st.loadedAt = time.Now()
+
+	return nil
 }
