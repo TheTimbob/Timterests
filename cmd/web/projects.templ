@@ -19,8 +19,8 @@ templ ProjectsListPage(projects []model.Project, tags []string, design string) {
 		    <div class="header-controls">
 				<h1 class="category-title">Projects</h1>
 				<div>
-					@components.FilterTags("/projects", tags)
-                    @components.FilterDesign("/projects", design)
+					@components.FilterTags("/projects/list", tags)
+                    @components.FilterDesign("/projects/list", design)
 				</div>
 			</div>
 			@ProjectsList(projects, design)

@@ -42,8 +42,8 @@ templ ArticlesListPage(articles []model.Article, tags []string, design string) {
 		    <div class="header-controls">
 				<h1 class="category-title">Articles</h1>
 				<div>
-					@components.FilterTags("/articles", tags)
-                    @components.FilterDesign("/articles", design)
+					@components.FilterTags("/articles/list", tags)
+                    @components.FilterDesign("/articles/list", design)
 				</div>
 			</div>
 			@ArticlesList(articles, design)

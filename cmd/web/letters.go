@@ -10,20 +10,16 @@ import (
 	"timterests/internal/model"
 	"timterests/internal/service"
 	"timterests/internal/storage"
-
-	"github.com/a-h/templ"
 )
 
+// LettersPageHandler renders the full letters page.
 func LettersPageHandler(
 	w http.ResponseWriter,
 	r *http.Request,
 	s storage.Storage,
 	currentTag, design string,
 	a *auth.Auth) {
-	var (
-		component templ.Component
-		tags      []string
-	)
+	var tags []string
 
 	if !a.IsAuthenticated(r) {
 		http.Redirect(w, r, "/login", http.StatusSeeOther)
@@ -43,17 +39,35 @@ func LettersPageHandler(
 		tags = storage.GetTags(v, tags)
 	}
 
-	if IsHTMXRequest(r) {
-		SetPartialResponseHeaders(w)
-
-		component = LettersList(letters, design)
-	} else {
-		component = LettersListPage(letters, tags, design)
-	}
-
-	err = renderHTML(w, r, http.StatusOK, component)
+	err = renderHTML(w, r, http.StatusOK, LettersListPage(letters, tags, design))
 	if err != nil {
 		HandleError(w, r, apperrors.RenderFailed(err), "LettersPageHandler", "render")
+	}
+}
+
+// LettersListHandler renders just the letter list, for the page's filter controls.
+func LettersListHandler(
+	w http.ResponseWriter,
+	r *http.Request,
+	s storage.Storage,
+	currentTag, design string,
+	a *auth.Auth) {
+	if !a.IsAuthenticated(r) {
+		http.Redirect(w, r, "/login", http.StatusSeeOther)
+
+		return
+	}
+
+	letters, err := service.ListLetters(r.Context(), s, currentTag)
+	if err != nil {
+		HandleError(w, r, apperrors.StorageFailed(err), "LettersListHandler", "listLetters")
+
+		return
+	}
+
+	err = renderHTML(w, r, http.StatusOK, LettersList(letters, design))
+	if err != nil {
+		HandleError(w, r, apperrors.RenderFailed(err), "LettersListHandler", "render")
 	}
 }
 

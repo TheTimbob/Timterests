@@ -11,8 +11,8 @@ templ LettersListPage(letters []model.Letter, tags []string, design string) {
 		    <div class="header-controls">
 				<h1 class="category-title">Letters</h1>
 				<div>
-                	@components.FilterTags("/letters", tags)
-                    @components.FilterDesign("/letters", design)
+                	@components.FilterTags("/letters/list", tags)
+                    @components.FilterDesign("/letters/list", design)
 				</div>
 			</div>
 			@LettersList(letters, design)

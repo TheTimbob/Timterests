@@ -5,10 +5,10 @@ templ AboutForm(about About) {
 		<div id="about-container">
 			<h1 class="category-title">{ about.Title }</h1>
 			<div class="about-tabs">
-				<button class="tab-btn active" hx-get="/about?tab=bio" hx-target=".tab-content" hx-swap="innerHTML" onclick="setActiveTab(this)">Bio</button>
-				<button class="tab-btn" hx-get="/about?tab=skills" hx-target=".tab-content" hx-swap="innerHTML" onclick="setActiveTab(this)">Skills</button>
-				<button class="tab-btn" hx-get="/about?tab=work" hx-target=".tab-content" hx-swap="innerHTML" onclick="setActiveTab(this)">Experience</button>
-				<button class="tab-btn" hx-get="/about?tab=education" hx-target=".tab-content" hx-swap="innerHTML" onclick="setActiveTab(this)">Education</button>
+				<button class="tab-btn active" hx-get="/about/tab?tab=bio" hx-target=".tab-content" hx-swap="innerHTML" onclick="setActiveTab(this)">Bio</button>
+				<button class="tab-btn" hx-get="/about/tab?tab=skills" hx-target=".tab-content" hx-swap="innerHTML" onclick="setActiveTab(this)">Skills</button>
+				<button class="tab-btn" hx-get="/about/tab?tab=work" hx-target=".tab-content" hx-swap="innerHTML" onclick="setActiveTab(this)">Experience</button>
+				<button class="tab-btn" hx-get="/about/tab?tab=education" hx-target=".tab-content" hx-swap="innerHTML" onclick="setActiveTab(this)">Education</button>
 			</div>
 			<div class="tab-content">
 				@BioTab(about)

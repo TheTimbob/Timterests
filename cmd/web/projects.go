@@ -9,15 +9,11 @@ import (
 	"timterests/internal/model"
 	"timterests/internal/service"
 	"timterests/internal/storage"
-
-	"github.com/a-h/templ"
 )
 
+// ProjectsPageHandler renders the full projects page.
 func ProjectsPageHandler(w http.ResponseWriter, r *http.Request, s storage.Storage, currentTag, design string) {
-	var (
-		component templ.Component
-		tags      []string
-	)
+	var tags []string
 
 	projects, err := service.ListProjects(r.Context(), s, currentTag)
 	if err != nil {
@@ -31,17 +27,24 @@ func ProjectsPageHandler(w http.ResponseWriter, r *http.Request, s storage.Stora
 		tags = storage.GetTags(v, tags)
 	}
 
-	if IsHTMXRequest(r) {
-		SetPartialResponseHeaders(w)
-
-		component = ProjectsList(projects, design)
-	} else {
-		component = ProjectsListPage(projects, tags, design)
-	}
-
-	err = renderHTML(w, r, http.StatusOK, component)
+	err = renderHTML(w, r, http.StatusOK, ProjectsListPage(projects, tags, design))
 	if err != nil {
 		HandleError(w, r, apperrors.RenderFailed(err), "ProjectsPageHandler", "render")
+	}
+}
+
+// ProjectsListHandler renders just the project list, for the page's filter controls.
+func ProjectsListHandler(w http.ResponseWriter, r *http.Request, s storage.Storage, currentTag, design string) {
+	projects, err := service.ListProjects(r.Context(), s, currentTag)
+	if err != nil {
+		HandleError(w, r, apperrors.StorageFailed(err), "ProjectsListHandler", "listProjects")
+
+		return
+	}
+
+	err = renderHTML(w, r, http.StatusOK, ProjectsList(projects, design))
+	if err != nil {
+		HandleError(w, r, apperrors.RenderFailed(err), "ProjectsListHandler", "render")
 	}
 }
 

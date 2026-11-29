@@ -49,7 +49,8 @@ type About struct {
 	Skills     []Skill      `yaml:"skills"`
 }
 
-func AboutHandler(w http.ResponseWriter, r *http.Request, s storage.Storage) {
+// loadAbout reads the about document, writing the error response itself when it fails.
+func loadAbout(w http.ResponseWriter, r *http.Request, s storage.Storage) (About, bool) {
 	var about About
 
 	prefix := "about/"
@@ -58,13 +59,13 @@ func AboutHandler(w http.ResponseWriter, r *http.Request, s storage.Storage) {
 	if err != nil {
 		HandleError(w, r, apperrors.StorageFailed(err), "AboutHandler", "listObjects")
 
-		return
+		return about, false
 	}
 
 	if len(aboutFile) == 0 {
 		HandleError(w, r, apperrors.NotFound(nil), "AboutHandler", "findAbout")
 
-		return
+		return about, false
 	}
 
 	var key string
@@ -81,32 +82,53 @@ func AboutHandler(w http.ResponseWriter, r *http.Request, s storage.Storage) {
 	if key == "" {
 		HandleError(w, r, apperrors.NotFound(nil), "AboutHandler", "getKey")
 
-		return
+		return about, false
 	}
 
 	err = s.GetPreparedFile(r.Context(), key, &about)
 	if err != nil {
 		HandleError(w, r, apperrors.StorageFailed(err), "AboutHandler", "getPreparedFile")
 
-		return
+		return about, false
 	}
 
 	body, err := s.GetDocumentBody(r.Context(), key)
 	if err != nil {
 		HandleError(w, r, apperrors.StorageFailed(err), "AboutHandler", "getDocumentBody")
 
-		return
+		return about, false
 	}
 
 	about.Body = body
 	about.GitHub = strings.TrimSpace(about.GitHub)
 	about.Email = strings.TrimSpace(about.Email)
 
+	return about, true
+}
+
+// AboutHandler renders the full about page.
+func AboutHandler(w http.ResponseWriter, r *http.Request, s storage.Storage) {
+	about, ok := loadAbout(w, r, s)
+	if !ok {
+		return
+	}
+
+	err := renderHTML(w, r, http.StatusOK, AboutForm(about))
+	if err != nil {
+		HandleError(w, r, apperrors.RenderFailed(err), "AboutHandler", "render")
+	}
+}
+
+// AboutTabHandler renders one about tab, defaulting to the bio.
+func AboutTabHandler(w http.ResponseWriter, r *http.Request, s storage.Storage, tab string) {
+	about, ok := loadAbout(w, r, s)
+	if !ok {
+		return
+	}
+
 	var component templ.Component
 
-	switch r.URL.Query().Get("tab") {
-	case "bio":
-		component = BioTab(about)
+	switch tab {
 	case "education":
 		component = EducationTab(about.Education)
 	case "work":
@@ -114,11 +136,11 @@ func AboutHandler(w http.ResponseWriter, r *http.Request, s storage.Storage) {
 	case "skills":
 		component = SkillsTab(about.Skills)
 	default:
-		component = AboutForm(about)
+		component = BioTab(about)
 	}
 
-	err = renderHTML(w, r, http.StatusOK, component)
+	err := renderHTML(w, r, http.StatusOK, component)
 	if err != nil {
-		HandleError(w, r, apperrors.RenderFailed(err), "AboutHandler", "render")
+		HandleError(w, r, apperrors.RenderFailed(err), "AboutTabHandler", "render")
 	}
 }
