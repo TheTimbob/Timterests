@@ -13,6 +13,7 @@ import (
 	"timterests/cmd/web"
 	"timterests/internal/auth"
 	apperrors "timterests/internal/errors"
+	"timterests/internal/sections"
 )
 
 // Cache lifetimes. Filenames are not content-hashed, so changes only
@@ -146,7 +147,7 @@ func (s *Server) RegisterRoutes() http.Handler {
 	mux.Handle("/sitemap.xml", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		web.SitemapHandler(w, r, *s.Storage)
 	}))
-	mux.Handle("/rss.xml", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	mux.Handle("/rss.xml", s.section("articles", func(w http.ResponseWriter, r *http.Request) {
 		web.RSSHandler(w, r, *s.Storage)
 	}))
 
@@ -154,10 +155,10 @@ func (s *Server) RegisterRoutes() http.Handler {
 	mux.HandleFunc("/health", s.HealthHandler)
 
 	// About Routes
-	mux.Handle("/about", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	mux.Handle("/about", s.section("about", func(w http.ResponseWriter, r *http.Request) {
 		web.AboutHandler(w, r, *s.Storage)
 	}))
-	mux.Handle("/about/tab", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	mux.Handle("/about/tab", s.section("about", func(w http.ResponseWriter, r *http.Request) {
 		web.AboutTabHandler(w, r, *s.Storage, r.URL.Query().Get("tab"))
 	}))
 
@@ -176,66 +177,67 @@ func (s *Server) RegisterRoutes() http.Handler {
 	}))
 
 	// Article Routes
-	mux.Handle("/articles", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	mux.Handle("/articles", s.section("articles", func(w http.ResponseWriter, r *http.Request) {
 		design := r.URL.Query().Get("design")
 		tag := r.URL.Query().Get("tag")
 		web.ArticlesPageHandler(w, r, *s.Storage, tag, design)
 	}))
-	mux.Handle("/articles/list", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	mux.Handle("/articles/list", s.section("articles", func(w http.ResponseWriter, r *http.Request) {
 		design := r.URL.Query().Get("design")
 		tag := r.URL.Query().Get("tag")
 		web.ArticlesListHandler(w, r, *s.Storage, tag, design)
 	}))
-	mux.Handle("/articles/{slug}", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	mux.Handle("/articles/{slug}", s.section("articles", func(w http.ResponseWriter, r *http.Request) {
 		web.GetArticleHandler(w, r, *s.Storage, r.PathValue("slug"))
 	}))
 	// Projects Routes
-	mux.Handle("/projects", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	mux.Handle("/projects", s.section("projects", func(w http.ResponseWriter, r *http.Request) {
 		design := r.URL.Query().Get("design")
 		tag := r.URL.Query().Get("tag")
 		web.ProjectsPageHandler(w, r, *s.Storage, tag, design)
 	}))
-	mux.Handle("/projects/list", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	mux.Handle("/projects/list", s.section("projects", func(w http.ResponseWriter, r *http.Request) {
 		design := r.URL.Query().Get("design")
 		tag := r.URL.Query().Get("tag")
 		web.ProjectsListHandler(w, r, *s.Storage, tag, design)
 	}))
-	mux.Handle("/projects/{slug}", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	mux.Handle("/projects/{slug}", s.section("projects", func(w http.ResponseWriter, r *http.Request) {
 		web.GetProjectHandler(w, r, *s.Storage, r.PathValue("slug"))
 	}))
 	// Reading List Routes
-	mux.Handle("/reading-list", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	mux.Handle("/reading-list", s.section("reading-list", func(w http.ResponseWriter, r *http.Request) {
 		design := r.URL.Query().Get("design")
 		tag := r.URL.Query().Get("tag")
 		web.ReadingListPageHandler(w, r, *s.Storage, tag, design)
 	}))
-	mux.Handle("/reading-list/list", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	mux.Handle("/reading-list/list", s.section("reading-list", func(w http.ResponseWriter, r *http.Request) {
 		design := r.URL.Query().Get("design")
 		tag := r.URL.Query().Get("tag")
 		web.ReadingListListHandler(w, r, *s.Storage, tag, design)
 	}))
-	mux.Handle("/reading-list/{slug}", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	mux.Handle("/reading-list/{slug}", s.section("reading-list", func(w http.ResponseWriter, r *http.Request) {
 		web.GetReadingListBook(w, r, *s.Storage, r.PathValue("slug"))
 	}))
 	// Letter Routes
-	// Letters are private, so both routes are gated like the admin pages.
-	mux.Handle("/letters", s.requireAuth(func(w http.ResponseWriter, r *http.Request) {
+	mux.Handle("/letters", s.section("letters", func(w http.ResponseWriter, r *http.Request) {
 		design := r.URL.Query().Get("design")
 		tag := r.URL.Query().Get("tag")
 		web.LettersPageHandler(w, r, *s.Storage, tag, design, s.auth)
 	}))
-	mux.Handle("/letters/list", s.requireAuth(func(w http.ResponseWriter, r *http.Request) {
+	mux.Handle("/letters/list", s.section("letters", func(w http.ResponseWriter, r *http.Request) {
 		design := r.URL.Query().Get("design")
 		tag := r.URL.Query().Get("tag")
 		web.LettersListHandler(w, r, *s.Storage, tag, design, s.auth)
 	}))
-	mux.Handle("/letters/{slug}", s.requireAuth(func(w http.ResponseWriter, r *http.Request) {
+	mux.Handle("/letters/{slug}", s.section("letters", func(w http.ResponseWriter, r *http.Request) {
 		web.GetLetterHandler(w, r, *s.Storage, r.PathValue("slug"), s.auth)
 	}))
 	// Wrap: recovery is outermost so it catches panics from all inner middleware.
 	return recoveryMiddleware(
 		securityHeadersMiddleware(s.originSecretMiddleware(
-			s.corsMiddleware(s.maxBytesMiddleware(s.authContextMiddleware(cacheControlMiddleware(mux)))),
+			s.corsMiddleware(s.maxBytesMiddleware(s.authContextMiddleware(
+				s.sectionsContextMiddleware(cacheControlMiddleware(mux)),
+			))),
 		)),
 	)
 }
@@ -254,6 +256,37 @@ func (s *Server) requireAuth(next http.HandlerFunc) http.Handler {
 		}
 
 		next(w, r)
+	})
+}
+
+// section serves next when the named section is public. An admin-only section returns 404 to
+// everyone but an admin, and is never stored so the edge can't hand one response to the other.
+func (s *Server) section(name string, next http.HandlerFunc) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if sections.FromContext(r.Context()).IsPublic(name) {
+			next(w, r)
+
+			return
+		}
+
+		w.Header().Set("Cache-Control", noStoreCacheControl)
+
+		if !auth.IsAdmin(r.Context()) {
+			web.HandleError(w, r, apperrors.NotFound(nil), name, "hiddenSection")
+
+			return
+		}
+
+		next(w, r)
+	})
+}
+
+// sectionsContextMiddleware stores the section settings on the request for routes and templates.
+func (s *Server) sectionsContextMiddleware(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := sections.WithSettings(r.Context(), s.sections.Get(r.Context()))
+
+		next.ServeHTTP(w, r.WithContext(ctx))
 	})
 }
 
