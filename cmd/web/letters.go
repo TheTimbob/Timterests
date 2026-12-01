@@ -6,26 +6,14 @@ import (
 
 	apperrors "timterests/internal/errors"
 
-	"timterests/internal/auth"
 	"timterests/internal/model"
 	"timterests/internal/service"
 	"timterests/internal/storage"
 )
 
 // LettersPageHandler renders the full letters page.
-func LettersPageHandler(
-	w http.ResponseWriter,
-	r *http.Request,
-	s storage.Storage,
-	currentTag, design string,
-	a *auth.Auth) {
+func LettersPageHandler(w http.ResponseWriter, r *http.Request, s storage.Storage, currentTag, design string) {
 	var tags []string
-
-	if !a.IsAuthenticated(r) {
-		http.Redirect(w, r, "/login", http.StatusSeeOther)
-
-		return
-	}
 
 	letters, err := service.ListLetters(r.Context(), s, currentTag)
 	if err != nil {
@@ -46,18 +34,7 @@ func LettersPageHandler(
 }
 
 // LettersListHandler renders just the letter list, for the page's filter controls.
-func LettersListHandler(
-	w http.ResponseWriter,
-	r *http.Request,
-	s storage.Storage,
-	currentTag, design string,
-	a *auth.Auth) {
-	if !a.IsAuthenticated(r) {
-		http.Redirect(w, r, "/login", http.StatusSeeOther)
-
-		return
-	}
-
+func LettersListHandler(w http.ResponseWriter, r *http.Request, s storage.Storage, currentTag, design string) {
 	letters, err := service.ListLetters(r.Context(), s, currentTag)
 	if err != nil {
 		HandleError(w, r, apperrors.StorageFailed(err), "LettersListHandler", "listLetters")
@@ -71,14 +48,7 @@ func LettersListHandler(
 	}
 }
 
-func GetLetterHandler(w http.ResponseWriter, r *http.Request, s storage.Storage, slug string, a *auth.Auth) {
-	authenticated := a.IsAuthenticated(r)
-	if !authenticated {
-		http.Redirect(w, r, "/login", http.StatusSeeOther)
-
-		return
-	}
-
+func GetLetterHandler(w http.ResponseWriter, r *http.Request, s storage.Storage, slug string) {
 	letters, err := service.ListLetters(r.Context(), s, "all")
 	if err != nil {
 		HandleError(w, r, apperrors.StorageFailed(err), "GetLetterHandler", "listLetters")
@@ -101,7 +71,7 @@ func GetLetterHandler(w http.ResponseWriter, r *http.Request, s storage.Storage,
 				Body:  body,
 			}
 
-			err = renderHTML(w, r, http.StatusOK, LetterPage(dc, authenticated))
+			err = renderHTML(w, r, http.StatusOK, LetterPage(dc))
 			if err != nil {
 				HandleError(w, r, apperrors.RenderFailed(err), "GetLetterHandler", "render")
 

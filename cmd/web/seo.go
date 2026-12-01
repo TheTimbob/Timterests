@@ -5,8 +5,11 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"strings"
 	"time"
 
+	"timterests/internal/model"
+	"timterests/internal/sections"
 	"timterests/internal/service"
 	"timterests/internal/storage"
 )
@@ -50,27 +53,48 @@ func SitemapHandler(w http.ResponseWriter, r *http.Request, s storage.Storage) {
 	baseURL := Site().URL
 	now := time.Now().Format("2006-01-02")
 
-	staticPages := []sitemapURL{
-		{Loc: baseURL + "/", Priority: "1.0", ChangeFreq: "weekly", LastMod: now},
-		{Loc: baseURL + "/articles", Priority: "0.9", ChangeFreq: "weekly", LastMod: now},
-		{Loc: baseURL + "/projects", Priority: "0.9", ChangeFreq: "monthly", LastMod: now},
-		{Loc: baseURL + "/reading-list", Priority: "0.7", ChangeFreq: "monthly", LastMod: now},
-		{Loc: baseURL + "/about", Priority: "0.8", ChangeFreq: "monthly", LastMod: now},
+	visible := sections.FromContext(r.Context())
+
+	staticPages := []sitemapURL{{Loc: baseURL + "/", Priority: "1.0", ChangeFreq: "weekly", LastMod: now}}
+
+	for _, p := range []sitemapURL{
+		{Loc: "/articles", Priority: "0.9", ChangeFreq: "weekly", LastMod: now},
+		{Loc: "/projects", Priority: "0.9", ChangeFreq: "monthly", LastMod: now},
+		{Loc: "/reading-list", Priority: "0.7", ChangeFreq: "monthly", LastMod: now},
+		{Loc: "/about", Priority: "0.8", ChangeFreq: "monthly", LastMod: now},
+	} {
+		if visible.IsPublic(strings.TrimPrefix(p.Loc, "/")) {
+			p.Loc = baseURL + p.Loc
+			staticPages = append(staticPages, p)
+		}
 	}
 
-	articles, err := service.ListArticles(r.Context(), s, "all")
-	if err != nil {
-		log.Printf("SitemapHandler: failed to list articles: %v", err)
+	var (
+		articles []model.Article
+		projects []model.Project
+		books    []model.ReadingList
+		err      error
+	)
+
+	if visible.IsPublic("articles") {
+		articles, err = service.ListArticles(r.Context(), s, "all")
+		if err != nil {
+			log.Printf("SitemapHandler: failed to list articles: %v", err)
+		}
 	}
 
-	projects, err := service.ListProjects(r.Context(), s, "all")
-	if err != nil {
-		log.Printf("SitemapHandler: failed to list projects: %v", err)
+	if visible.IsPublic("projects") {
+		projects, err = service.ListProjects(r.Context(), s, "all")
+		if err != nil {
+			log.Printf("SitemapHandler: failed to list projects: %v", err)
+		}
 	}
 
-	books, err := service.ListBooks(r.Context(), s, "all")
-	if err != nil {
-		log.Printf("SitemapHandler: failed to list books: %v", err)
+	if visible.IsPublic("reading-list") {
+		books, err = service.ListBooks(r.Context(), s, "all")
+		if err != nil {
+			log.Printf("SitemapHandler: failed to list books: %v", err)
+		}
 	}
 
 	urls := make([]sitemapURL, 0, len(staticPages)+len(articles)+len(projects)+len(books))

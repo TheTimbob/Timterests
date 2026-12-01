@@ -9,6 +9,7 @@ import (
 
 	"timterests/cmd/web"
 	"timterests/internal/auth"
+	"timterests/internal/sections"
 
 	"github.com/PuerkitoBio/goquery"
 )
@@ -46,8 +47,9 @@ func renderBase(t *testing.T, ctx context.Context, activePage string) *goquery.D
 
 // Public pages must not change for a signed-in admin, or the edge cache would serve one to the other.
 func TestBasePublicPageIgnoresAuth(t *testing.T) {
-	signedOut := renderBaseHTML(t, context.Background(), "home")
-	signedIn := renderBaseHTML(t, auth.WithAuthenticated(context.Background(), true), "home")
+	ctx := sections.WithSettings(context.Background(), sections.Settings{"articles": sections.Public})
+	signedOut := renderBaseHTML(t, ctx, "home")
+	signedIn := renderBaseHTML(t, auth.WithAuthenticated(ctx, true), "home")
 
 	if !bytes.Equal(signedOut, signedIn) {
 		t.Error("expected a public page to render the same for a signed-in admin")
@@ -77,7 +79,8 @@ func TestBaseShowsAdminLinksOnAdminPages(t *testing.T) {
 }
 
 func TestBaseAlwaysLinksAdmin(t *testing.T) {
-	doc := renderBase(t, context.Background(), "home")
+	ctx := sections.WithSettings(context.Background(), sections.Settings{"articles": sections.Public})
+	doc := renderBase(t, ctx, "home")
 
 	if doc.Find(`footer a[href="/admin"]`).Length() == 0 {
 		t.Error("expected the footer to link /admin on a public page")

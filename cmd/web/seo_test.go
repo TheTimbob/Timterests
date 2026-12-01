@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"timterests/cmd/web"
+	"timterests/internal/sections"
 )
 
 func TestRobotsHandler(t *testing.T) {
@@ -43,7 +44,10 @@ func TestSitemapHandler(t *testing.T) {
 	s := testSetup(t, context.Background())
 	t.Setenv("SITE_URL", "https://example.com")
 
-	req := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/sitemap.xml", nil)
+	ctx := sections.WithSettings(context.Background(), sections.Settings{
+		"articles": sections.Public, "projects": sections.Public, "reading-list": sections.Public, "about": sections.Public,
+	})
+	req := httptest.NewRequestWithContext(ctx, http.MethodGet, "/sitemap.xml", nil)
 	rec := httptest.NewRecorder()
 
 	web.SitemapHandler(rec, req, *s)

@@ -222,15 +222,15 @@ func (s *Server) RegisterRoutes() http.Handler {
 	mux.Handle("/letters", s.section("letters", func(w http.ResponseWriter, r *http.Request) {
 		design := r.URL.Query().Get("design")
 		tag := r.URL.Query().Get("tag")
-		web.LettersPageHandler(w, r, *s.Storage, tag, design, s.auth)
+		web.LettersPageHandler(w, r, *s.Storage, tag, design)
 	}))
 	mux.Handle("/letters/list", s.section("letters", func(w http.ResponseWriter, r *http.Request) {
 		design := r.URL.Query().Get("design")
 		tag := r.URL.Query().Get("tag")
-		web.LettersListHandler(w, r, *s.Storage, tag, design, s.auth)
+		web.LettersListHandler(w, r, *s.Storage, tag, design)
 	}))
 	mux.Handle("/letters/{slug}", s.section("letters", func(w http.ResponseWriter, r *http.Request) {
-		web.GetLetterHandler(w, r, *s.Storage, r.PathValue("slug"), s.auth)
+		web.GetLetterHandler(w, r, *s.Storage, r.PathValue("slug"))
 	}))
 	// Wrap: recovery is outermost so it catches panics from all inner middleware.
 	return recoveryMiddleware(

@@ -62,6 +62,8 @@ Each section (articles, projects, reading-list, about, letters) is `public` or `
 
 Routes go through `s.section(name, ...)`. An admin section returns 404 to everyone but an admin and is always `no-store`, so the edge never caches one response for the other. RSS follows articles.
 
+A hidden section drops out of the nav, home cards and sitemap, and with no section public the nav bars are left out. Templates read the settings with `sections.FromContext(ctx)`, so a page depends on the settings, never on who is viewing. Letters work the same way: make them public and their pages render for everyone.
+
 ### Storage
 
 S3 is the only backend, in local dev too. Documents are streamed from the bucket into memory, and writes and deletes go straight to the bucket, with nothing on disk. An S3 failure returns an error page; there is no fallback. Only `images/` is served publicly, at `/storage/images/...`; every other prefix (letters, prompts, documents, settings) is private.

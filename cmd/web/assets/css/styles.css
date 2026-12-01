@@ -517,12 +517,17 @@ a:hover {
 /* Wraps rather than overflowing — the admin links push this to eight entries
    when signed in. The row gap keeps wrapped rows from touching. */
 .nav-header {
+  background-color: var(--bg-light);
   box-shadow: var(--shadow-md);
   display: flex;
   flex-wrap: wrap;
   justify-content: space-around;
   gap: 0.25rem 0.5rem;
   padding: 0.25rem;
+}
+
+.dark .nav-header {
+  background-color: var(--bg-dark);
 }
 
 .nav-link {

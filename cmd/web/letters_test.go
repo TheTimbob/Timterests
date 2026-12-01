@@ -12,19 +12,13 @@ import (
 )
 
 func TestLetterListRendering(t *testing.T) {
-	// Set up authentication once for all sub-tests
-	a, addAuthCookie := testAuthentication(t)
-
 	s := testSetup(t, context.Background())
 
 	t.Run("render letter list page", func(t *testing.T) {
 		req := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/letters", nil)
 		rec := httptest.NewRecorder()
 
-		// Add authentication cookie to this request
-		addAuthCookie(req)
-
-		web.LettersPageHandler(rec, req, *s, "all", "list", a)
+		web.LettersPageHandler(rec, req, *s, "all", "list")
 
 		doc, err := goquery.NewDocumentFromReader(rec.Body)
 		if err != nil {
@@ -48,10 +42,7 @@ func TestLetterListRendering(t *testing.T) {
 		req := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/letters", nil)
 		rec := httptest.NewRecorder()
 
-		// Add authentication cookie
-		addAuthCookie(req)
-
-		web.LettersListHandler(rec, req, *s, "all", "list", a)
+		web.LettersListHandler(rec, req, *s, "all", "list")
 
 		doc, err := goquery.NewDocumentFromReader(rec.Body)
 		if err != nil {
@@ -74,11 +65,8 @@ func TestLetterListRendering(t *testing.T) {
 		req := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/letters", nil)
 		rec := httptest.NewRecorder()
 
-		// Add authentication cookie
-		addAuthCookie(req)
-
 		tag := "Tag1"
-		web.LettersPageHandler(rec, req, *s, tag, "list", a)
+		web.LettersPageHandler(rec, req, *s, tag, "list")
 
 		doc, err := goquery.NewDocumentFromReader(rec.Body)
 		if err != nil {
@@ -110,12 +98,9 @@ func TestLetterListRendering(t *testing.T) {
 		req := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/letters", nil)
 		rec := httptest.NewRecorder()
 
-		// Add authentication cookie
-		addAuthCookie(req)
-
 		// Enter a non-existent tag to get zero results back (filter all letters).
 		tag := "non-existent-tag"
-		web.LettersPageHandler(rec, req, *s, tag, "list", a)
+		web.LettersPageHandler(rec, req, *s, tag, "list")
 
 		doc, err := goquery.NewDocumentFromReader(rec.Body)
 		if err != nil {
@@ -135,17 +120,11 @@ func TestLetterListRendering(t *testing.T) {
 func TestLetterRendering(t *testing.T) {
 	s := testSetup(t, context.Background())
 
-	// Set up authentication once for all sub-tests
-	a, addAuthCookie := testAuthentication(t)
-
 	t.Run("render letter page", func(t *testing.T) {
 		req := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/letters/test-letter", nil)
 		rec := httptest.NewRecorder()
 
-		// Add authentication cookie
-		addAuthCookie(req)
-
-		web.GetLetterHandler(rec, req, *s, "test-letter", a)
+		web.GetLetterHandler(rec, req, *s, "test-letter")
 
 		doc, err := goquery.NewDocumentFromReader(rec.Body)
 		if err != nil {
@@ -175,15 +154,12 @@ func TestLetterRendering(t *testing.T) {
 
 func TestGetLetterNotFound(t *testing.T) {
 	s := testSetup(t, context.Background())
-	a, addAuthCookie := testAuthentication(t)
 
 	t.Run("returns 404 for non-existent letter ID", func(t *testing.T) {
 		req := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/letter?id=non-existent-id", nil)
 		rec := httptest.NewRecorder()
 
-		addAuthCookie(req)
-
-		web.GetLetterHandler(rec, req, *s, "non-existent-id", a)
+		web.GetLetterHandler(rec, req, *s, "non-existent-id")
 
 		if rec.Code != http.StatusNotFound {
 			t.Errorf("expected status 404, got %d", rec.Code)
