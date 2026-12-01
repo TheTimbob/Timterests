@@ -3,6 +3,7 @@ package server_test
 import (
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -167,5 +168,27 @@ func TestLettersCanBeMadePublic(t *testing.T) {
 
 	if strings.Contains(rec.Body.String(), `href="/logout"`) {
 		t.Error("expected a public letters page to render without admin links")
+	}
+}
+
+func TestAdminCanHideASection(t *testing.T) {
+	handler := newServerWithSettings(t, "")
+
+	form := url.Values{"articles": {"admin"}, "projects": {"public"}, "reading-list": {"public"},
+		"about": {"public"}, "letters": {"admin"}}
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/admin/sections",
+		strings.NewReader(form.Encode()))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.AddCookie(adminCookie(t))
+
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `id="sections-form"`) {
+		t.Fatalf("save: status %d, want 200 with the form", rec.Code)
+	}
+
+	if rec := get(t, handler, "/articles", nil); rec.Code != http.StatusNotFound {
+		t.Errorf("/articles after hiding: status = %d, want 404", rec.Code)
 	}
 }

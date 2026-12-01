@@ -1,6 +1,7 @@
 package sections_test
 
 import (
+	"errors"
 	"testing"
 
 	"timterests/internal/sections"
@@ -66,4 +67,49 @@ func TestStoreGet(t *testing.T) {
 			}
 		}
 	})
+}
+
+func TestStoreSave(t *testing.T) {
+	store := storagetest.New(t, t.TempDir())
+	st := sections.NewStore(store)
+	st.Get(t.Context())
+
+	err := st.Save(t.Context(), sections.Settings{"articles": sections.Admin, "letters": sections.Public})
+	if err != nil {
+		t.Fatalf("Save: %v", err)
+	}
+
+	if got := st.Get(t.Context()); got.IsPublic("articles") || !got.IsPublic("letters") {
+		t.Errorf("cached %v, want articles hidden and letters public", got)
+	}
+
+	if got := sections.NewStore(store).Get(t.Context()); got.IsPublic("articles") || !got.IsPublic("letters") {
+		t.Errorf("reloaded %v, want articles hidden and letters public", got)
+	}
+
+	for name, bad := range map[string]sections.Settings{
+		"unknown visibility": {"articles": "secret"},
+		"unknown section":    {"admin": sections.Public},
+	} {
+		if st.Save(t.Context(), bad) == nil {
+			t.Errorf("%s: expected an error", name)
+		}
+	}
+}
+
+func TestStoreSaveRefusesUnloadedSettings(t *testing.T) {
+	store := storagetest.New(t, t.TempDir())
+
+	err := store.WriteFile(t.Context(), sections.Key, []byte("not: [valid"))
+	if err != nil {
+		t.Fatalf("writing settings: %v", err)
+	}
+
+	st := sections.NewStore(store)
+	st.Get(t.Context())
+
+	err = st.Save(t.Context(), sections.Settings{"articles": sections.Public})
+	if !errors.Is(err, sections.ErrNotLoaded) {
+		t.Errorf("Save = %v, want ErrNotLoaded", err)
+	}
 }

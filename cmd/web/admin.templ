@@ -1,5 +1,7 @@
 package web
 
+import "timterests/internal/sections"
+
 templ AdminPage() {
 	@Base("admin") {
 		@AdminDisplay()
@@ -36,5 +38,27 @@ templ AdminDisplay() {
 				<div class="card-body">Read and manage letters</div>
 			</a>
 		</div>
+		@SectionsForm(sections.FromContext(ctx), "")
 	</div>
+}
+
+templ SectionsForm(settings sections.Settings, message string) {
+	<form id="sections-form" class="card-container-static admin-sections" hx-post="/admin/sections" hx-trigger="change" hx-sync="this:queue last" hx-target="this" hx-swap="outerHTML">
+		<h2 class="card-subtitle">Sections</h2>
+		<p class="content-text">Admin-only sections return 404 to visitors and drop out of the nav, home page and sitemap.</p>
+		<div class="admin-sections-list">
+			for _, name := range sections.Names() {
+				<label class="form-field">
+					<span class="form-label">{ pageTitlePrefixes[name] }</span>
+					<select class="form-select" name={ name }>
+						<option value="public" selected?={ settings.IsPublic(name) }>Public</option>
+						<option value="admin" selected?={ !settings.IsPublic(name) }>Admin only</option>
+					</select>
+				</label>
+			}
+		</div>
+		if message != "" {
+			<p class={ "content-text", templ.KV("fade-out", message == sectionsSaved) }>{ message }</p>
+		}
+	</form>
 }
