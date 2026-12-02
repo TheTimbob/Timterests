@@ -107,6 +107,13 @@ func uploadDocument(r *http.Request, s storage.Storage, docType string) UploadRe
 		return result
 	}
 
+	err = model.ValidateSlug(slug)
+	if err != nil {
+		result.Errors = append(result.Errors, err.Error())
+
+		return result
+	}
+
 	missing := validateDocumentYAML(yamlBytes, docType)
 	if missing != nil {
 		result.Errors = append(result.Errors, missing.Error())

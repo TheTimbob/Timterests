@@ -98,3 +98,16 @@ func TestValidateRequired(t *testing.T) {
 		}
 	})
 }
+
+func TestValidateSlug(t *testing.T) {
+	t.Parallel()
+
+	if model.ValidateSlug("list") == nil {
+		t.Error("expected the list slug to be rejected")
+	}
+
+	err := model.ValidateSlug("my-list")
+	if err != nil {
+		t.Errorf("ValidateSlug(my-list) = %v, want nil", err)
+	}
+}

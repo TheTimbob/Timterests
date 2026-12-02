@@ -302,5 +302,10 @@ func generateSlug(formData map[string]any, docType string) (string, error) {
 		return fmt.Sprintf("%s-%s", sanitizedTitle, articleDate), nil
 	}
 
+	err := model.ValidateSlug(sanitizedTitle)
+	if err != nil {
+		return "", fmt.Errorf("slug: %w", err)
+	}
+
 	return sanitizedTitle, nil
 }
