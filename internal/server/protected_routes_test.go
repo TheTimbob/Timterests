@@ -10,22 +10,24 @@ import (
 	"timterests/internal/storage/storagetest"
 )
 
-// protectedRoutes are the paths that must never serve content to a signed-out
-// visitor. Adding an admin route without wrapping it in requireAuth should make
-// this fail rather than silently expose it.
+// protectedRoutes are the method and path pairs that must never serve content to a
+// signed-out visitor. Adding an admin route without wrapping it in requireAuth
+// should make this fail rather than silently expose it.
 func protectedRoutes() []string {
 	return []string{
-		"/admin",
-		"/admin/documents",
-		"/admin/sections",
-		"/admin/documents/table",
-		"/admin/documents/delete",
-		"/admin/upload",
-		"/writer",
-		"/writer/form",
-		"/write",
-		"/download",
-		"/download/new",
+		"GET /admin",
+		"GET /admin/documents",
+		"POST /admin/sections",
+		"GET /admin/documents/table",
+		"POST /admin/documents/delete",
+		"GET /admin/upload",
+		"POST /admin/upload",
+		"GET /writer",
+		"POST /writer",
+		"GET /writer/form",
+		"POST /write",
+		"GET /download",
+		"POST /download/new",
 	}
 }
 
@@ -44,23 +46,46 @@ func TestProtectedRoutesRedirectWhenSignedOut(t *testing.T) {
 
 	for _, route := range protectedRoutes() {
 		t.Run(route, func(t *testing.T) {
-			for _, method := range []string{http.MethodGet, http.MethodPost} {
-				req := httptest.NewRequestWithContext(t.Context(), method, route, nil)
-				rec := httptest.NewRecorder()
+			method, path, _ := strings.Cut(route, " ")
 
-				handler.ServeHTTP(rec, req)
+			req := httptest.NewRequestWithContext(t.Context(), method, path, nil)
+			rec := httptest.NewRecorder()
 
-				if rec.Code != http.StatusSeeOther {
-					t.Errorf("%s %s: expected a redirect, got %d", method, route, rec.Code)
-				}
+			handler.ServeHTTP(rec, req)
 
-				if loc := rec.Header().Get("Location"); loc != "/login" {
-					t.Errorf("%s %s: expected redirect to /login, got %q", method, route, loc)
-				}
+			if rec.Code != http.StatusSeeOther {
+				t.Errorf("expected a redirect, got %d", rec.Code)
+			}
 
-				if cc := rec.Header().Get("Cache-Control"); cc != "no-store" {
-					t.Errorf("%s %s: redirect must not be cached, got %q", method, route, cc)
-				}
+			if loc := rec.Header().Get("Location"); loc != "/login" {
+				t.Errorf("expected redirect to /login, got %q", loc)
+			}
+
+			if cc := rec.Header().Get("Cache-Control"); cc != "no-store" {
+				t.Errorf("redirect must not be cached, got %q", cc)
+			}
+		})
+	}
+}
+
+// A route only answers its own method; anything else, and any unknown path, gets the not-found page.
+func TestWrongMethodAndUnknownPathAre404(t *testing.T) {
+	handler := newTestServer(t)
+
+	for _, route := range []string{
+		"GET /write", "GET /admin/sections", "GET /admin/documents/delete", "GET /download/new", "POST /articles",
+		"GET /no-such-page",
+	} {
+		t.Run(route, func(t *testing.T) {
+			method, path, _ := strings.Cut(route, " ")
+
+			req := httptest.NewRequestWithContext(t.Context(), method, path, nil)
+			rec := httptest.NewRecorder()
+
+			handler.ServeHTTP(rec, req)
+
+			if rec.Code != http.StatusNotFound {
+				t.Errorf("expected 404, got %d", rec.Code)
 			}
 		})
 	}

@@ -37,205 +37,12 @@ const originSecretHeader = "X-Origin-Secret"
 func (s *Server) RegisterRoutes() http.Handler {
 	mux := http.NewServeMux()
 
-	// Favicon Route
-	mux.Handle("/favicon.ico", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		http.ServeFileFS(w, r, web.Files, "assets/favicon.ico")
-	}))
+	s.registerHomeRoutes(mux)
+	s.registerSectionRoutes(mux)
+	s.registerAdminRoutes(mux)
+	s.registerAuthRoutes(mux)
+	s.registerSiteRoutes(mux)
 
-	// Image Routes
-	mux.Handle("/storage/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		web.ImageHandler(w, r, *s.Storage)
-	}))
-
-	// Serve static files from the "web" directory
-	mux.Handle("/assets/", http.FileServer(http.FS(web.Files)))
-
-	// Home Routes
-	mux.Handle("/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		web.HomeHandler(w, r, *s.Storage)
-	}))
-	mux.Handle("/home", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		web.HomeHandler(w, r, *s.Storage)
-	}))
-	mux.Handle("/web", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		web.HomeHandler(w, r, *s.Storage)
-	}))
-	mux.Handle("/web/home", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		web.HomeHandler(w, r, *s.Storage)
-	}))
-
-	mux.Handle("/admin", s.requireAuth(func(w http.ResponseWriter, r *http.Request) {
-		web.AdminPageHandler(w, r, s.auth)
-	}))
-
-	mux.Handle("/admin/sections", s.requireAuth(func(w http.ResponseWriter, r *http.Request) {
-		web.AdminSectionsHandler(w, r, s.sections, s.auth)
-	}))
-
-	mux.Handle("/admin/documents", s.requireAuth(func(w http.ResponseWriter, r *http.Request) {
-		web.AdminDocumentsPageHandler(w, r, *s.Storage, s.auth)
-	}))
-
-	mux.Handle("/admin/documents/table", s.requireAuth(func(w http.ResponseWriter, r *http.Request) {
-		web.AdminDocumentsTableHandler(w, r, *s.Storage, s.auth)
-	}))
-
-	mux.Handle("/admin/documents/delete", s.requireAuth(func(w http.ResponseWriter, r *http.Request) {
-		web.DeleteDocumentHandler(w, r, *s.Storage, s.auth)
-	}))
-
-	mux.Handle("/admin/upload", s.requireAuth(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method == http.MethodPost {
-			web.UploadDocumentHandler(w, r, *s.Storage, s.auth)
-
-			return
-		}
-
-		web.UploadPageHandler(w, r, s.auth)
-	}))
-
-	mux.Handle("/writer", s.requireAuth(func(w http.ResponseWriter, r *http.Request) {
-		var (
-			docType, key string
-			typeID       int
-		)
-
-		err := r.ParseForm()
-		if err != nil {
-			web.HandleError(w, r, apperrors.ParseFormFailed(err), "writer", "parseForm")
-
-			return
-		}
-
-		docType = r.FormValue("document-type")
-		if docType == "" {
-			docType = "articles" // default
-		}
-
-		typeIDString := r.FormValue("type-id")
-		if typeIDString != "" {
-			var err error
-
-			typeID, err = strconv.Atoi(typeIDString)
-			if err != nil {
-				web.HandleError(w, r, apperrors.BadRequest(err), "writer", "parseTypeID")
-
-				return
-			}
-		}
-
-		key = r.FormValue("document-key")
-
-		web.WriterPageHandler(w, r, *s.Storage, docType, key, typeID, s.auth)
-	}))
-
-	mux.Handle("/writer/form", s.requireAuth(func(w http.ResponseWriter, r *http.Request) {
-		web.WriterFormHandler(w, r, r.URL.Query().Get("document-type"), s.auth)
-	}))
-
-	mux.Handle("/write", s.requireAuth(func(w http.ResponseWriter, r *http.Request) {
-		web.WriteDocumentHandler(w, r, *s.Storage, s.auth)
-	}))
-
-	mux.Handle("/download", s.requireAuth(func(w http.ResponseWriter, r *http.Request) {
-		documentKey := r.URL.Query().Get("key")
-		web.DownloadDocumentHandler(w, r, *s.Storage, documentKey, s.auth)
-	}))
-
-	mux.Handle("/download/new", s.requireAuth(func(w http.ResponseWriter, r *http.Request) {
-		web.DownloadNewDocumentHandler(w, r, s.auth)
-	}))
-
-	// SEO
-	mux.HandleFunc("/robots.txt", web.RobotsHandler)
-	mux.Handle("/sitemap.xml", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		web.SitemapHandler(w, r, *s.Storage)
-	}))
-	mux.Handle("/rss.xml", s.section("articles", func(w http.ResponseWriter, r *http.Request) {
-		web.RSSHandler(w, r, *s.Storage)
-	}))
-
-	// Health check
-	mux.HandleFunc("/health", s.HealthHandler)
-
-	// About Routes
-	mux.Handle("/about", s.section("about", func(w http.ResponseWriter, r *http.Request) {
-		web.AboutHandler(w, r, *s.Storage)
-	}))
-	mux.Handle("/about/tab", s.section("about", func(w http.ResponseWriter, r *http.Request) {
-		web.AboutTabHandler(w, r, *s.Storage, r.URL.Query().Get("tab"))
-	}))
-
-	// Login Routes
-	mux.Handle("/login", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		web.LoginHandler(w, r)
-	}))
-	mux.Handle("/auth/login", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		web.OIDCLoginHandler(w, r, s.oidc)
-	}))
-	mux.Handle("/auth/callback", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		web.OIDCCallbackHandler(w, r, s.oidc)
-	}))
-	mux.Handle("/logout", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		web.LogoutHandler(w, r, s.auth, s.oidc)
-	}))
-
-	// Article Routes
-	mux.Handle("/articles", s.section("articles", func(w http.ResponseWriter, r *http.Request) {
-		design := r.URL.Query().Get("design")
-		tag := r.URL.Query().Get("tag")
-		web.ArticlesPageHandler(w, r, *s.Storage, tag, design)
-	}))
-	mux.Handle("/articles/list", s.section("articles", func(w http.ResponseWriter, r *http.Request) {
-		design := r.URL.Query().Get("design")
-		tag := r.URL.Query().Get("tag")
-		web.ArticlesListHandler(w, r, *s.Storage, tag, design)
-	}))
-	mux.Handle("/articles/{slug}", s.section("articles", func(w http.ResponseWriter, r *http.Request) {
-		web.GetArticleHandler(w, r, *s.Storage, r.PathValue("slug"))
-	}))
-	// Projects Routes
-	mux.Handle("/projects", s.section("projects", func(w http.ResponseWriter, r *http.Request) {
-		design := r.URL.Query().Get("design")
-		tag := r.URL.Query().Get("tag")
-		web.ProjectsPageHandler(w, r, *s.Storage, tag, design)
-	}))
-	mux.Handle("/projects/list", s.section("projects", func(w http.ResponseWriter, r *http.Request) {
-		design := r.URL.Query().Get("design")
-		tag := r.URL.Query().Get("tag")
-		web.ProjectsListHandler(w, r, *s.Storage, tag, design)
-	}))
-	mux.Handle("/projects/{slug}", s.section("projects", func(w http.ResponseWriter, r *http.Request) {
-		web.GetProjectHandler(w, r, *s.Storage, r.PathValue("slug"))
-	}))
-	// Reading List Routes
-	mux.Handle("/reading-list", s.section("reading-list", func(w http.ResponseWriter, r *http.Request) {
-		design := r.URL.Query().Get("design")
-		tag := r.URL.Query().Get("tag")
-		web.ReadingListPageHandler(w, r, *s.Storage, tag, design)
-	}))
-	mux.Handle("/reading-list/list", s.section("reading-list", func(w http.ResponseWriter, r *http.Request) {
-		design := r.URL.Query().Get("design")
-		tag := r.URL.Query().Get("tag")
-		web.ReadingListListHandler(w, r, *s.Storage, tag, design)
-	}))
-	mux.Handle("/reading-list/{slug}", s.section("reading-list", func(w http.ResponseWriter, r *http.Request) {
-		web.GetReadingListBook(w, r, *s.Storage, r.PathValue("slug"))
-	}))
-	// Letter Routes
-	mux.Handle("/letters", s.section("letters", func(w http.ResponseWriter, r *http.Request) {
-		design := r.URL.Query().Get("design")
-		tag := r.URL.Query().Get("tag")
-		web.LettersPageHandler(w, r, *s.Storage, tag, design)
-	}))
-	mux.Handle("/letters/list", s.section("letters", func(w http.ResponseWriter, r *http.Request) {
-		design := r.URL.Query().Get("design")
-		tag := r.URL.Query().Get("tag")
-		web.LettersListHandler(w, r, *s.Storage, tag, design)
-	}))
-	mux.Handle("/letters/{slug}", s.section("letters", func(w http.ResponseWriter, r *http.Request) {
-		web.GetLetterHandler(w, r, *s.Storage, r.PathValue("slug"))
-	}))
 	// Wrap: recovery is outermost so it catches panics from all inner middleware.
 	return recoveryMiddleware(
 		securityHeadersMiddleware(s.originSecretMiddleware(
@@ -246,9 +53,174 @@ func (s *Server) RegisterRoutes() http.Handler {
 	)
 }
 
+// registerHomeRoutes serves the home page, and the not-found page for any other path or method.
+func (s *Server) registerHomeRoutes(mux *http.ServeMux) {
+	home := func(w http.ResponseWriter, r *http.Request) { web.HomeHandler(w, r, *s.Storage) }
+
+	mux.HandleFunc("GET /{$}", home)
+	mux.HandleFunc("GET /home", home)
+	mux.HandleFunc("GET /web", home)
+	mux.HandleFunc("GET /web/home", home)
+
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		web.HandleError(w, r, apperrors.NotFound(nil), "routes", "notFound")
+	})
+}
+
+// registerSectionRoutes serves each section's pages behind its visibility setting.
+func (s *Server) registerSectionRoutes(mux *http.ServeMux) {
+	mux.Handle("GET /articles", s.section("articles", func(w http.ResponseWriter, r *http.Request) {
+		web.ArticlesPageHandler(w, r, *s.Storage, r.URL.Query().Get("tag"), r.URL.Query().Get("design"))
+	}))
+	mux.Handle("GET /articles/list", s.section("articles", func(w http.ResponseWriter, r *http.Request) {
+		web.ArticlesListHandler(w, r, *s.Storage, r.URL.Query().Get("tag"), r.URL.Query().Get("design"))
+	}))
+	mux.Handle("GET /articles/{slug}", s.section("articles", func(w http.ResponseWriter, r *http.Request) {
+		web.GetArticleHandler(w, r, *s.Storage, r.PathValue("slug"))
+	}))
+	mux.Handle("GET /rss.xml", s.section("articles", func(w http.ResponseWriter, r *http.Request) {
+		web.RSSHandler(w, r, *s.Storage)
+	}))
+
+	mux.Handle("GET /projects", s.section("projects", func(w http.ResponseWriter, r *http.Request) {
+		web.ProjectsPageHandler(w, r, *s.Storage, r.URL.Query().Get("tag"), r.URL.Query().Get("design"))
+	}))
+	mux.Handle("GET /projects/list", s.section("projects", func(w http.ResponseWriter, r *http.Request) {
+		web.ProjectsListHandler(w, r, *s.Storage, r.URL.Query().Get("tag"), r.URL.Query().Get("design"))
+	}))
+	mux.Handle("GET /projects/{slug}", s.section("projects", func(w http.ResponseWriter, r *http.Request) {
+		web.GetProjectHandler(w, r, *s.Storage, r.PathValue("slug"))
+	}))
+
+	mux.Handle("GET /reading-list", s.section("reading-list", func(w http.ResponseWriter, r *http.Request) {
+		web.ReadingListPageHandler(w, r, *s.Storage, r.URL.Query().Get("tag"), r.URL.Query().Get("design"))
+	}))
+	mux.Handle("GET /reading-list/list", s.section("reading-list", func(w http.ResponseWriter, r *http.Request) {
+		web.ReadingListListHandler(w, r, *s.Storage, r.URL.Query().Get("tag"), r.URL.Query().Get("design"))
+	}))
+	mux.Handle("GET /reading-list/{slug}", s.section("reading-list", func(w http.ResponseWriter, r *http.Request) {
+		web.GetReadingListBook(w, r, *s.Storage, r.PathValue("slug"))
+	}))
+
+	mux.Handle("GET /about", s.section("about", func(w http.ResponseWriter, r *http.Request) {
+		web.AboutHandler(w, r, *s.Storage)
+	}))
+	mux.Handle("GET /about/tab", s.section("about", func(w http.ResponseWriter, r *http.Request) {
+		web.AboutTabHandler(w, r, *s.Storage, r.URL.Query().Get("tab"))
+	}))
+
+	mux.Handle("GET /letters", s.section("letters", func(w http.ResponseWriter, r *http.Request) {
+		web.LettersPageHandler(w, r, *s.Storage, r.URL.Query().Get("tag"), r.URL.Query().Get("design"))
+	}))
+	mux.Handle("GET /letters/list", s.section("letters", func(w http.ResponseWriter, r *http.Request) {
+		web.LettersListHandler(w, r, *s.Storage, r.URL.Query().Get("tag"), r.URL.Query().Get("design"))
+	}))
+	mux.Handle("GET /letters/{slug}", s.section("letters", func(w http.ResponseWriter, r *http.Request) {
+		web.GetLetterHandler(w, r, *s.Storage, r.PathValue("slug"))
+	}))
+}
+
+// registerAdminRoutes serves the admin pages, all behind requireAuth.
+func (s *Server) registerAdminRoutes(mux *http.ServeMux) {
+	mux.Handle("GET /admin", s.requireAuth(func(w http.ResponseWriter, r *http.Request) {
+		web.AdminPageHandler(w, r, s.auth)
+	}))
+	mux.Handle("POST /admin/sections", s.requireAuth(func(w http.ResponseWriter, r *http.Request) {
+		web.AdminSectionsHandler(w, r, s.sections, s.auth)
+	}))
+	mux.Handle("GET /admin/documents", s.requireAuth(func(w http.ResponseWriter, r *http.Request) {
+		web.AdminDocumentsPageHandler(w, r, *s.Storage, s.auth)
+	}))
+	mux.Handle("GET /admin/documents/table", s.requireAuth(func(w http.ResponseWriter, r *http.Request) {
+		web.AdminDocumentsTableHandler(w, r, *s.Storage, s.auth)
+	}))
+	mux.Handle("POST /admin/documents/delete", s.requireAuth(func(w http.ResponseWriter, r *http.Request) {
+		web.DeleteDocumentHandler(w, r, *s.Storage, s.auth)
+	}))
+	mux.Handle("GET /admin/upload", s.requireAuth(func(w http.ResponseWriter, r *http.Request) {
+		web.UploadPageHandler(w, r, s.auth)
+	}))
+	mux.Handle("POST /admin/upload", s.requireAuth(func(w http.ResponseWriter, r *http.Request) {
+		web.UploadDocumentHandler(w, r, *s.Storage, s.auth)
+	}))
+	mux.Handle("GET /writer", s.requireAuth(s.writerPage))
+	mux.Handle("POST /writer", s.requireAuth(s.writerPage))
+	mux.Handle("GET /writer/form", s.requireAuth(func(w http.ResponseWriter, r *http.Request) {
+		web.WriterFormHandler(w, r, r.URL.Query().Get("document-type"), s.auth)
+	}))
+	mux.Handle("POST /write", s.requireAuth(func(w http.ResponseWriter, r *http.Request) {
+		web.WriteDocumentHandler(w, r, *s.Storage, s.auth)
+	}))
+	mux.Handle("GET /download", s.requireAuth(func(w http.ResponseWriter, r *http.Request) {
+		web.DownloadDocumentHandler(w, r, *s.Storage, r.URL.Query().Get("key"), s.auth)
+	}))
+	mux.Handle("POST /download/new", s.requireAuth(func(w http.ResponseWriter, r *http.Request) {
+		web.DownloadNewDocumentHandler(w, r, s.auth)
+	}))
+}
+
+// writerPage reads the writer's document type, list position and key, then renders it.
+func (s *Server) writerPage(w http.ResponseWriter, r *http.Request) {
+	err := r.ParseForm()
+	if err != nil {
+		web.HandleError(w, r, apperrors.ParseFormFailed(err), "writer", "parseForm")
+
+		return
+	}
+
+	docType := r.FormValue("document-type")
+	if docType == "" {
+		docType = "articles"
+	}
+
+	var typeID int
+
+	if typeIDString := r.FormValue("type-id"); typeIDString != "" {
+		typeID, err = strconv.Atoi(typeIDString)
+		if err != nil {
+			web.HandleError(w, r, apperrors.BadRequest(err), "writer", "parseTypeID")
+
+			return
+		}
+	}
+
+	web.WriterPageHandler(w, r, *s.Storage, docType, r.FormValue("document-key"), typeID, s.auth)
+}
+
+// registerAuthRoutes serves the sign-in and sign-out flow.
+func (s *Server) registerAuthRoutes(mux *http.ServeMux) {
+	mux.HandleFunc("GET /login", web.LoginHandler)
+	mux.HandleFunc("GET /auth/login", func(w http.ResponseWriter, r *http.Request) {
+		web.OIDCLoginHandler(w, r, s.oidc)
+	})
+	mux.HandleFunc("GET /auth/callback", func(w http.ResponseWriter, r *http.Request) {
+		web.OIDCCallbackHandler(w, r, s.oidc)
+	})
+	mux.HandleFunc("GET /logout", func(w http.ResponseWriter, r *http.Request) {
+		web.LogoutHandler(w, r, s.auth, s.oidc)
+	})
+}
+
+// registerSiteRoutes serves static assets, public images, SEO files and the health check.
+func (s *Server) registerSiteRoutes(mux *http.ServeMux) {
+	mux.HandleFunc("GET /favicon.ico", func(w http.ResponseWriter, r *http.Request) {
+		http.ServeFileFS(w, r, web.Files, "assets/favicon.ico")
+	})
+	mux.Handle("GET /assets/", http.FileServer(http.FS(web.Files)))
+	mux.HandleFunc("GET /storage/", func(w http.ResponseWriter, r *http.Request) {
+		web.ImageHandler(w, r, *s.Storage)
+	})
+	mux.HandleFunc("GET /robots.txt", web.RobotsHandler)
+	mux.HandleFunc("GET /sitemap.xml", func(w http.ResponseWriter, r *http.Request) {
+		web.SitemapHandler(w, r, *s.Storage)
+	})
+	mux.HandleFunc("GET /health", s.HealthHandler)
+}
+
 // requireAuth redirects unauthenticated requests to the login page. Applied at
 // registration so a new admin route is covered by wrapping it rather than by
-// remembering a guard clause; handlers keep their own checks for direct calls.
+// remembering a guard clause. Handlers keep their own auth checks for direct calls;
+// the method is enforced only by the route pattern.
 func (s *Server) requireAuth(next http.HandlerFunc) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", noStoreCacheControl)

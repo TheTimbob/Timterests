@@ -104,12 +104,6 @@ func WriteDocumentHandler(w http.ResponseWriter, r *http.Request, s storage.Stor
 		return
 	}
 
-	if r.Method != http.MethodPost {
-		HandleError(w, r, apperrors.MethodNotAllowed(), "WriteDocumentHandler", "checkMethod")
-
-		return
-	}
-
 	formData, err := extractFormData(r)
 	if err != nil {
 		HandleError(w, r, apperrors.ParseFormFailed(err), "WriteDocumentHandler", "extractForm")

@@ -57,12 +57,6 @@ func UploadDocumentHandler(w http.ResponseWriter, r *http.Request, s storage.Sto
 		return
 	}
 
-	if r.Method != http.MethodPost {
-		HandleError(w, r, apperrors.MethodNotAllowed(), "UploadDocumentHandler", "checkMethod")
-
-		return
-	}
-
 	err := r.ParseMultipartForm(maxUploadBytes)
 	if err != nil {
 		HandleError(w, r, apperrors.ParseFormFailed(err), "UploadDocumentHandler", "parseForm")

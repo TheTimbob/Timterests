@@ -27,12 +27,6 @@ func DeleteDocumentHandler(w http.ResponseWriter, r *http.Request, s storage.Sto
 		return
 	}
 
-	if r.Method != http.MethodPost {
-		HandleError(w, r, apperrors.MethodNotAllowed(), "DeleteDocumentHandler", "checkMethod")
-
-		return
-	}
-
 	err := r.ParseForm()
 	if err != nil {
 		HandleError(w, r, apperrors.ParseFormFailed(err), "DeleteDocumentHandler", "parseForm")
