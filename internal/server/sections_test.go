@@ -166,7 +166,7 @@ func TestLettersCanBeMadePublic(t *testing.T) {
 		t.Errorf("status = %d, want 200", rec.Code)
 	}
 
-	if strings.Contains(rec.Body.String(), `href="/logout"`) {
+	if strings.Contains(rec.Body.String(), `action="/logout"`) {
 		t.Error("expected a public letters page to render without admin links")
 	}
 }

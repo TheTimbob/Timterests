@@ -232,7 +232,7 @@ templ Base(activePage string, metas ...MetaProps) {
 						if isAdminPage(ctx, activePage) {
 							<a href="/admin" class={ "nav-link", templ.KV("active", activePage == "admin") }><i class="fa-solid fa-gauge" aria-hidden="true"></i> Admin</a>
 							<a href="/writer" class={ "nav-link", templ.KV("active", activePage == "writer") }><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i> Writer</a>
-							<a href="/logout" class="nav-link" hx-boost="false"><i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i> Sign out</a>
+							<form action="/logout" method="post" class="logout-form" hx-boost="false"><button type="submit" class="nav-link"><i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i> Sign out</button></form>
 						}
 					</div>
 				</nav>
@@ -263,7 +263,7 @@ templ Base(activePage string, metas ...MetaProps) {
 						if isAdminPage(ctx, activePage) {
 							<a href="/admin/documents" class="nav-footer-link">Documents</a>
 							<a href="/writer" class="nav-footer-link">Writer</a>
-							<a href="/logout" class="nav-footer-link" hx-boost="false">Sign out</a>
+							<form action="/logout" method="post" class="logout-form" hx-boost="false"><button type="submit" class="nav-footer-link">Sign out</button></form>
 						}
 					</nav>
 				}
