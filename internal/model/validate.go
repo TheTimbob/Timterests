@@ -81,3 +81,12 @@ func fieldName(field reflect.StructField) string {
 
 	return name
 }
+
+// ValidateSlug rejects a slug that a section route already uses, such as the list fragment.
+func ValidateSlug(slug string) error {
+	if slug == "list" {
+		return fmt.Errorf("%q is reserved; choose another title or filename", slug)
+	}
+
+	return nil
+}

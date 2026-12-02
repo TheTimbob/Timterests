@@ -133,6 +133,23 @@ func TestUploadDocumentHandler(t *testing.T) {
 		}
 	})
 
+	t.Run("rejects the reserved list slug", func(t *testing.T) {
+		s, _ := uploadStorage(t)
+
+		req := uploadRequest(t, "articles", map[string]string{
+			"yaml-file": "list.yaml|title: A Post\ndate: 2026-01-01\n",
+			"md-file":   "list.md|# A Post\n",
+		})
+		addAuthCookie(req)
+
+		rec := httptest.NewRecorder()
+		web.UploadDocumentHandler(rec, req, *s, a)
+
+		if !strings.Contains(rec.Body.String(), "reserved") {
+			t.Error("expected the list slug to be rejected")
+		}
+	})
+
 	t.Run("rejects the wrong extension", func(t *testing.T) {
 		s, _ := uploadStorage(t)
 
