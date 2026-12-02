@@ -52,7 +52,7 @@ Each document's URL is its filename slug under its type, e.g. `/articles/buildin
 
 One URL, one response. Handlers never branch on `HX-Request`, because CloudFront ignores `Vary` and would serve one variant for the other.
 
-- **Navigation:** page-to-page links use `hx-boost` against the real full-page URLs (cards, nav and footer), so a click and a deep link get the same page. Forms and sign-out are not boosted.
+- **Navigation:** page-to-page links use `hx-boost` against the real full-page URLs (cards, nav and footer), so a click and a deep link get the same page. Forms are not boosted, including sign-out, which is a `POST /logout` form so no outside link can sign an admin out.
 - **In-page updates:** each gets its own fragment route, and `hx-get` points at it: `/articles/list`, `/projects/list`, `/reading-list/list`, `/letters/list`, `/about/tab?tab=`, `/admin/documents/table` and `/writer/form`.
 - **Public pages:** render the same for everyone. Admin controls live under `/admin/*`, and the nav shows admin links on admin pages only.
 

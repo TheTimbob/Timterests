@@ -571,6 +571,22 @@ a:hover {
   margin-left: 0.5rem;
 }
 
+.logout-form {
+  display: contents;
+}
+
+.logout-form .nav-link {
+  font-size: inherit;
+}
+
+.logout-form button {
+  background: none;
+  border: none;
+  font-family: inherit;
+  line-height: inherit;
+  cursor: pointer;
+}
+
 .nav-link:hover,
 .nav-footer-link:hover {
   color: var(--green);

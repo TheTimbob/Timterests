@@ -74,7 +74,7 @@ func TestWrongMethodAndUnknownPathAre404(t *testing.T) {
 
 	for _, route := range []string{
 		"GET /write", "GET /admin/sections", "GET /admin/documents/delete", "GET /download/new", "POST /articles",
-		"GET /no-such-page",
+		"GET /logout", "GET /no-such-page",
 	} {
 		t.Run(route, func(t *testing.T) {
 			method, path, _ := strings.Cut(route, " ")

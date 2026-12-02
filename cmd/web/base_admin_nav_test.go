@@ -14,9 +14,9 @@ import (
 	"github.com/PuerkitoBio/goquery"
 )
 
-// adminLinks are the destinations that only appear in the nav on admin pages.
+// adminLinks select the controls that only appear in the nav on admin pages.
 func adminLinks() []string {
-	return []string{"/admin/documents", "/writer", "/logout"}
+	return []string{`a[href="/admin/documents"]`, `a[href="/writer"]`, `form[action="/logout"]`}
 }
 
 // renderBaseHTML renders Base for activePage and returns the raw HTML.
@@ -59,9 +59,9 @@ func TestBasePublicPageIgnoresAuth(t *testing.T) {
 func TestBaseHidesAdminLinksOnPublicPages(t *testing.T) {
 	doc := renderBase(t, auth.WithAuthenticated(context.Background(), true), "home")
 
-	for _, href := range adminLinks() {
-		if doc.Find(`a[href="` + href + `"]`).Length() != 0 {
-			t.Errorf("%s must not be linked on a public page", href)
+	for _, selector := range adminLinks() {
+		if doc.Find(selector).Length() != 0 {
+			t.Errorf("%s must not be on a public page", selector)
 		}
 	}
 }
@@ -70,9 +70,9 @@ func TestBaseShowsAdminLinksOnAdminPages(t *testing.T) {
 	for _, page := range []string{"admin", "writer", "letters"} {
 		doc := renderBase(t, context.Background(), page)
 
-		for _, href := range adminLinks() {
-			if doc.Find(`a[href="` + href + `"]`).Length() == 0 {
-				t.Errorf("expected %s to be linked on the %s page", href, page)
+		for _, selector := range adminLinks() {
+			if doc.Find(selector).Length() == 0 {
+				t.Errorf("expected %s on the %s page", selector, page)
 			}
 		}
 	}
@@ -87,7 +87,7 @@ func TestBaseAlwaysLinksAdmin(t *testing.T) {
 	}
 }
 
-// Nav links are boosted, except sign-out, whose redirect to Cognito an XHR can't follow.
+// Nav links are boosted, except the sign-out form, whose redirect to Cognito an XHR can't follow.
 func TestBaseBoostsNavigation(t *testing.T) {
 	doc := renderBase(t, context.Background(), "admin")
 
@@ -95,7 +95,12 @@ func TestBaseBoostsNavigation(t *testing.T) {
 		t.Errorf("expected the main nav to be boosted, got hx-boost=%q", boost)
 	}
 
-	doc.Find(`a[href="/logout"]`).Each(func(_ int, s *goquery.Selection) {
+	forms := doc.Find(`form[action="/logout"][method="post"]`)
+	if forms.Length() == 0 {
+		t.Error("expected sign-out to be a POST form")
+	}
+
+	forms.Each(func(_ int, s *goquery.Selection) {
 		if boost, _ := s.Attr("hx-boost"); boost != "false" {
 			t.Errorf("expected sign-out to opt out of boosting, got hx-boost=%q", boost)
 		}
