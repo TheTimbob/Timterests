@@ -88,11 +88,6 @@ func getRegistry() map[string]errorDef {
 			"You don't have permission to perform this action.",
 			SeverityWarning, http.StatusForbidden,
 		},
-		"METHOD_NOT_ALLOWED": {
-			"METHOD_NOT_ALLOWED",
-			"Method not allowed.",
-			SeverityWarning, http.StatusMethodNotAllowed,
-		},
 		"STORAGE_FAILED": {
 			"STORAGE_FAILED",
 			"Failed to access storage.",
@@ -147,7 +142,6 @@ func NotFound(err error) *AppError            { return New("NOT_FOUND", err) }
 func BadRequest(err error) *AppError          { return New("BAD_REQUEST", err) }
 func Unauthorized(err error) *AppError        { return New("UNAUTHORIZED", err) }
 func Forbidden() *AppError                    { return newFromDef("FORBIDDEN") }
-func MethodNotAllowed() *AppError             { return newFromDef("METHOD_NOT_ALLOWED") }
 func StorageFailed(err error) *AppError       { return New("STORAGE_FAILED", err) }
 func RenderFailed(err error) *AppError        { return New("RENDER_FAILED", err) }
 func ParseFormFailed(err error) *AppError     { return New("PARSE_FORM_FAILED", err) }

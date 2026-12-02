@@ -37,7 +37,7 @@ cmd/api/main.go → internal/server/server.go (NewServer)
 ### Key Packages
 
 - **`cmd/web/`** — HTTP handlers and Templ templates. Each content type has a `*.go` (handler logic), `*.templ` (template source), and generated `*_templ.go`. **Never edit `_templ.go` files directly.**
-- **`internal/server/`** — HTTP server setup and route registration. Routes pass `storage.Storage` and `auth.Auth` into handlers.
+- **`internal/server/`** — HTTP server setup and route registration. Routes pass `storage.Storage` and `auth.Auth` into handlers. `RegisterRoutes` calls one `register*Routes` function per area (home, sections, admin, auth, site) on the standard library mux. Every pattern names its method (`GET /articles/{slug}`, `POST /admin/sections`), so handlers don't check it. Any other path or method gets the not-found page.
 - **`internal/storage/`** — S3 storage. Each document is a `.yaml` metadata file plus a `.md` body, converted to HTML at read time.
 - **`internal/model/`** — Shared `Document` struct (`title`, `subtitle`, `body`, `tags`) embedded by all content types via `yaml:",inline"`.
 - **`internal/auth/`** — Cookie-based sessions (gorilla/sessions). Sign-in is Google via an Amazon Cognito user pool; `oidc.go` performs the handshake and admits only members of the pool's `admins` group. There is no user database.

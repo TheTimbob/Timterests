@@ -40,12 +40,6 @@ func AdminSectionsHandler(w http.ResponseWriter, r *http.Request, st *sections.S
 		return
 	}
 
-	if r.Method != http.MethodPost {
-		HandleError(w, r, apperrors.MethodNotAllowed(), "AdminSectionsHandler", "checkMethod")
-
-		return
-	}
-
 	err := r.ParseForm()
 	if err != nil {
 		HandleError(w, r, apperrors.ParseFormFailed(err), "AdminSectionsHandler", "parseForm")

@@ -85,24 +85,6 @@ func TestDeleteDocumentHandler(t *testing.T) {
 		}
 	})
 
-	// Deleting must not be reachable by a link, prefetch or stray GET.
-	t.Run("rejects GET", func(t *testing.T) {
-		s, base := seedDocument(t, "safe")
-
-		req := httptest.NewRequestWithContext(
-			context.Background(), http.MethodGet,
-			"/admin/documents/delete?key=articles/safe.yaml", nil,
-		)
-		addAuthCookie(req)
-
-		web.DeleteDocumentHandler(httptest.NewRecorder(), req, *s, a)
-
-		requireExists(t,
-			filepath.Join(base, "articles", "safe.yaml"),
-			"a GET must not delete anything",
-		)
-	})
-
 	t.Run("redirects to login when unauthenticated", func(t *testing.T) {
 		s, base := seedDocument(t, "protected")
 

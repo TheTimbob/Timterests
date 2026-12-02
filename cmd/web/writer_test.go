@@ -152,22 +152,6 @@ func TestWriteDocumentHandler(t *testing.T) {
 		}
 	})
 
-	t.Run("rejects non-POST methods", func(t *testing.T) {
-		s := testSetup(t, context.Background())
-		a, addAuthCookie := testAuthentication(t)
-
-		req := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/write", nil)
-		rec := httptest.NewRecorder()
-
-		addAuthCookie(req)
-
-		web.WriteDocumentHandler(rec, req, *s, a)
-
-		if rec.Code != http.StatusMethodNotAllowed {
-			t.Errorf("expected status 405, got %d", rec.Code)
-		}
-	})
-
 	t.Run("writes document to storage", func(t *testing.T) {
 		a, addAuthCookie := testAuthentication(t)
 
