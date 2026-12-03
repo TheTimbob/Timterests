@@ -64,6 +64,10 @@ Routes go through `s.section(name, ...)`. An admin section returns 404 to everyo
 
 A hidden section drops out of the nav, home cards and sitemap, and with no section public the nav bars are left out. Templates read the settings with `sections.FromContext(ctx)`, so a page depends on the settings, never on who is viewing. Letters work the same way: make them public and their pages render for everyone.
 
+### Infrastructure
+
+`infra/` is a separate Go module with the CDK app. `containerapp.NewContainerApp` builds two stacks in us-east-2. The registry stack holds the ECR repository, so the first image can be pushed before the function exists. The compute stack holds the arm64 `DockerImageFunction` with a function URL, read access to the bucket and to the parameters under the SSM path, a GitHub OIDC deploy role for `main`, and a monthly budget alert. The secrets (`SESSION_KEY`, `COGNITO_CLIENT_SECRET`, `ORIGIN_SECRET`) are SecureString parameters created by hand, so they never appear in a template. `infra/main.go` reads its settings from the deploying shell. The function runs `IMAGE_TAG`, so set it to the image CI last deployed or the deploy rolls the function back. Nothing in `infra/` deploys on its own.
+
 ### Storage
 
 S3 is the only backend, in local dev too. Documents are streamed from the bucket into memory, and writes and deletes go straight to the bucket, with nothing on disk. An S3 failure returns an error page; there is no fallback. Only `images/` is served publicly, at `/storage/images/...`; every other prefix (letters, prompts, documents, settings) is private.

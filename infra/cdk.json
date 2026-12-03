@@ -1,0 +1,6 @@
+{
+  "app": "go run .",
+  "watch": {
+    "include": ["**/*.go"]
+  }
+}
