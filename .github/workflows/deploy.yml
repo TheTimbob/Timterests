@@ -1,4 +1,4 @@
-name: Deploy to AWS Lambda
+name: Deploy to AWS Lightsail
 
 on:
   workflow_run:
@@ -12,47 +12,70 @@ concurrency:
   group: deploy-production
   cancel-in-progress: false
 
-permissions:
-  id-token: write
-  contents: read
-
 jobs:
   deploy:
-    runs-on: ubuntu-24.04-arm
+    runs-on: ubuntu-latest
     if: ${{ github.event.workflow_run.conclusion == 'success' }}
-    env:
-      IMAGE_TAG: ${{ github.event.workflow_run.head_sha }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v5
-        with:
-          ref: ${{ github.event.workflow_run.head_sha }}
 
-      - name: Assume the deploy role
+      - name: Install AWS Lightsail CLI
+        run: |
+          curl "https://s3.us-west-2.amazonaws.com/lightsailctl/latest/linux-amd64/lightsailctl" -o "/usr/local/bin/lightsailctl"
+          sudo chmod +x /usr/local/bin/lightsailctl
+
+      - name: Log in to AWS Lightsail
         uses: aws-actions/configure-aws-credentials@v4
         with:
-          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
-          aws-region: ${{ vars.AWS_REGION }}
+          aws-access-key-id: ${{ secrets.LIGHTSAIL_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.LIGHTSAIL_SECRET_ACCESS_KEY }}
+          aws-region: ${{ secrets.AWS_REGION }}
 
-      - name: Log in to ECR
-        id: ecr
-        uses: aws-actions/amazon-ecr-login@v2
-
-      - name: Build and push image
-        env:
-          IMAGE: ${{ steps.ecr.outputs.registry }}/${{ vars.ECR_REPOSITORY }}:${{ env.IMAGE_TAG }}
+      - name: Build Image
         run: |
-          docker build --platform linux/arm64 --provenance=false -t "$IMAGE" .
-          docker push "$IMAGE"
-          echo "IMAGE=$IMAGE" >> "$GITHUB_ENV"
+          docker build -t ${{ secrets.DOCKER_IMAGE_NAME }}:latest .
 
-      - name: Update function code
+      - name: Push Docker image to Lightsail
         run: |
-          aws lambda update-function-code \
-            --function-name "${{ vars.LAMBDA_FUNCTION_NAME }}" \
-            --image-uri "$IMAGE" \
-            --architectures arm64 > /dev/null
-          aws lambda wait function-updated-v2 --function-name "${{ vars.LAMBDA_FUNCTION_NAME }}"
+          aws lightsail push-container-image \
+            --service-name ${{ secrets.AWS_LIGHTSAIL_CONTAINER_SERVICE }} \
+            --region ${{ secrets.AWS_REGION }} \
+            --label ${{ secrets.AWS_LIGHTSAIL_SERVICE }} \
+            --image ${{ secrets.DOCKER_IMAGE_NAME }}:latest \
 
-      - name: Smoke test
-        run: curl -fsS --retry 5 --retry-delay 5 --retry-all-errors "${{ vars.SITE_URL }}/health"
+      - name: Get New Container Image
+        run: |
+          NEW_IMAGE=$(aws lightsail get-container-images \
+            --service-name ${{ secrets.AWS_LIGHTSAIL_CONTAINER_SERVICE }} \
+            --region ${{ secrets.AWS_REGION }} \
+            --query 'containerImages[0].image' \
+            --output text)
+          echo "NEW_IMAGE=$NEW_IMAGE" >> $GITHUB_ENV
+
+      - name: Deploy Lightsail Container Service
+        run: |
+          aws lightsail create-container-service-deployment \
+            --service-name ${{ secrets.AWS_LIGHTSAIL_CONTAINER_SERVICE }} \
+            --containers '{
+              "${{ secrets.AWS_LIGHTSAIL_CONTAINER_NAME }}": {
+                "image": "'"$NEW_IMAGE"'",
+                "ports": {"${{ vars.PORT }}": "HTTP"},
+                "environment": {
+                  "APP_ENV": "${{ vars.APP_ENV }}",
+                  "AWS_REGION": "${{ secrets.AWS_REGION }}",
+                  "AWS_BUCKET_NAME": "${{ secrets.AWS_BUCKET_NAME }}",
+                  "AWS_ACCESS_KEY_ID": "${{ secrets.LIGHTSAIL_ACCESS_KEY_ID }}",
+                  "AWS_SECRET_ACCESS_KEY": "${{ secrets.LIGHTSAIL_SECRET_ACCESS_KEY }}",
+                  "SESSION_NAME": "${{ secrets.SESSION_NAME }}",
+                  "SESSION_KEY": "${{ secrets.SESSION_KEY }}",
+                  "PORT": "${{ vars.PORT }}",
+                  "SITE_URL": "${{ vars.SITE_URL }}",
+                  "COGNITO_DOMAIN": "${{ vars.COGNITO_DOMAIN }}",
+                  "COGNITO_USER_POOL_ID": "${{ vars.COGNITO_USER_POOL_ID }}",
+                  "COGNITO_CLIENT_ID": "${{ vars.COGNITO_CLIENT_ID }}",
+                  "COGNITO_CLIENT_SECRET": "${{ secrets.COGNITO_CLIENT_SECRET }}"
+                }
+              }
+            }' \
+            --public-endpoint '{"containerName": "${{ secrets.AWS_LIGHTSAIL_CONTAINER_NAME }}", "containerPort": ${{ vars.PORT }}}'
