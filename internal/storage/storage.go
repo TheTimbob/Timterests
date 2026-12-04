@@ -13,7 +13,6 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
-	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/config"
@@ -144,57 +143,6 @@ func (s *Storage) GetImage(imageName string) (string, error) {
 	}
 
 	return "/storage/" + imageName, nil
-}
-
-// HealthResult holds the structured health check response.
-type HealthResult struct {
-	Status    string            `json:"status"`
-	Timestamp string            `json:"ts"`
-	Checks    map[string]string `json:"checks"`
-}
-
-// Healthy returns true when overall status is "ok".
-func (h HealthResult) Healthy() bool {
-	return h.Status == "ok"
-}
-
-// Health checks storage connectivity.
-func (s *Storage) Health() HealthResult {
-	checks := make(map[string]string)
-	healthy := true
-
-	checks["storage"] = s.checkStorage()
-	if checks["storage"] != "ok" {
-		healthy = false
-	}
-
-	status := "ok"
-	if !healthy {
-		status = "degraded"
-	}
-
-	return HealthResult{
-		Status:    status,
-		Timestamp: time.Now().UTC().Format(time.RFC3339),
-		Checks:    checks,
-	}
-}
-
-// checkStorage reports whether the bucket is reachable, giving up after a few seconds.
-func (s *Storage) checkStorage() string {
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-
-	_, err := s.S3Client.HeadBucket(ctx, &s3.HeadBucketInput{
-		Bucket: aws.String(s.BucketName),
-	})
-	if err != nil {
-		log.Printf("health: S3 connection down: %v", err)
-
-		return fmt.Sprintf("error: %v", err)
-	}
-
-	return "ok"
 }
 
 // ValidateKey rejects empty, absolute, traversing and non-canonical keys.

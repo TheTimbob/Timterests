@@ -3,7 +3,6 @@ package storage_test
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"io"
 	"os"
@@ -153,70 +152,6 @@ func TestStorage(t *testing.T) {
 			t.Errorf("Expected escaped body HTML, got: %s", body)
 		}
 	})
-}
-
-func TestHealthOK(t *testing.T) {
-	s := storagetest.New(t, t.TempDir())
-
-	result := s.Health()
-
-	if result.Status != "ok" {
-		t.Errorf("expected status 'ok', got %q", result.Status)
-	}
-
-	if result.Timestamp == "" {
-		t.Error("expected timestamp to be set")
-	}
-
-	_, parseErr := time.Parse(time.RFC3339, result.Timestamp)
-	if parseErr != nil {
-		t.Errorf("timestamp is not valid RFC3339: %q", result.Timestamp)
-	}
-
-	if result.Checks["storage"] != "ok" {
-		t.Errorf("expected storage check 'ok', got %q", result.Checks["storage"])
-	}
-
-	if !result.Healthy() {
-		t.Error("expected Healthy() to return true")
-	}
-
-	data, err := json.Marshal(result)
-	if err != nil {
-		t.Fatalf("failed to marshal health result: %v", err)
-	}
-
-	var parsed map[string]any
-
-	err = json.Unmarshal(data, &parsed)
-	if err != nil {
-		t.Fatalf("failed to unmarshal health JSON: %v", err)
-	}
-
-	for _, key := range []string{"status", "ts", "checks"} {
-		if _, ok := parsed[key]; !ok {
-			t.Errorf("expected key %q in JSON response", key)
-		}
-	}
-}
-
-func TestHealthDegradedStorageDown(t *testing.T) {
-	s := storagetest.New(t, t.TempDir())
-	s.BucketName = "missing"
-
-	result := s.Health()
-
-	if result.Status != "degraded" {
-		t.Errorf("expected status 'degraded', got %q", result.Status)
-	}
-
-	if result.Checks["storage"] == "ok" {
-		t.Error("expected storage check to report error, got 'ok'")
-	}
-
-	if result.Healthy() {
-		t.Error("expected Healthy() to return false for degraded status")
-	}
 }
 
 func TestFormatFileSize(t *testing.T) {
