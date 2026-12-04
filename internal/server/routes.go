@@ -415,24 +415,11 @@ func (s *Server) HelloWorldHandler(w http.ResponseWriter, _ *http.Request) {
 	}
 }
 
-// HealthHandler responds with the current health status of the application.
+// HealthHandler reports that the server is up. It skips the origin check, so it never touches S3.
 func (s *Server) HealthHandler(w http.ResponseWriter, _ *http.Request) {
-	result := s.Storage.Health()
-
-	resp, err := json.Marshal(result)
-	if err != nil {
-		http.Error(w, "Failed to marshal health check response", http.StatusInternalServerError)
-
-		return
-	}
-
 	w.Header().Set("Content-Type", "application/json")
 
-	if !result.Healthy() {
-		w.WriteHeader(http.StatusServiceUnavailable)
-	}
-
-	_, err = w.Write(resp)
+	_, err := w.Write([]byte(`{"status":"ok"}`))
 	if err != nil {
 		log.Printf("Failed to write response: %v", err)
 	}
