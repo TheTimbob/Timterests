@@ -85,7 +85,7 @@ make diagrams
 
 The app runs on Lambda (arm64) behind CloudFront, using the [Lambda Web Adapter](https://github.com/awslabs/aws-lambda-web-adapter) so the same image still runs locally with `docker run`. See `docs/architecture/` for the AWS layout.
 
-On CI success on `main`, `.github/workflows/deploy.yml` assumes the deploy role over GitHub OIDC (no AWS keys), pushes the image to ECR tagged with the commit SHA, updates the function and smoke tests `/health`. It reads these repository variables:
+On CI success on `main`, `.github/workflows/deploy.yml` assumes the deploy role over GitHub OIDC (no AWS keys), pushes the image to ECR tagged with the commit SHA, updates the function and smoke tests `/health`, putting the previous image back if the smoke test fails. It only runs for pushes to this repo, never a fork's branch. The deploy role needs `lambda:GetFunction` and `lambda:UpdateFunctionCode` on the function, plus push to the repository. It reads these repository variables:
 
 | Variable               | Purpose                         |
 | ---------------------- | ------------------------------- |

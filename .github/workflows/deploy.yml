@@ -19,24 +19,28 @@ permissions:
 jobs:
   deploy:
     runs-on: ubuntu-24.04-arm
-    if: ${{ github.event.workflow_run.conclusion == 'success' }}
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
     env:
       IMAGE_TAG: ${{ github.event.workflow_run.head_sha }}
+      FUNCTION: ${{ vars.LAMBDA_FUNCTION_NAME }}
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           ref: ${{ github.event.workflow_run.head_sha }}
 
       - name: Assume the deploy role
-        uses: aws-actions/configure-aws-credentials@v4
+        uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a # v4.3.1
         with:
           role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
           aws-region: ${{ vars.AWS_REGION }}
 
       - name: Log in to ECR
         id: ecr
-        uses: aws-actions/amazon-ecr-login@v2
+        uses: aws-actions/amazon-ecr-login@7290e214a610b32bc0eef81748948b6d466a8783 # v2.2.0
 
       - name: Build and push image
         env:
@@ -46,13 +50,22 @@ jobs:
           docker push "$IMAGE"
           echo "IMAGE=$IMAGE" >> "$GITHUB_ENV"
 
+      - name: Record the running image
+        id: previous
+        run: echo "image=$(aws lambda get-function --function-name "$FUNCTION" --query Code.ImageUri --output text)" >> "$GITHUB_OUTPUT"
+
       - name: Update function code
         run: |
-          aws lambda update-function-code \
-            --function-name "${{ vars.LAMBDA_FUNCTION_NAME }}" \
-            --image-uri "$IMAGE" \
-            --architectures arm64 > /dev/null
-          aws lambda wait function-updated-v2 --function-name "${{ vars.LAMBDA_FUNCTION_NAME }}"
+          aws lambda update-function-code --function-name "$FUNCTION" --image-uri "$IMAGE" --architectures arm64 > /dev/null
+          aws lambda wait function-updated-v2 --function-name "$FUNCTION"
 
       - name: Smoke test
         run: curl -fsS --retry 5 --retry-delay 5 --retry-all-errors "${{ vars.SITE_URL }}/health"
+
+      - name: Roll back to the previous image
+        if: failure() && steps.previous.outputs.image != '' && steps.previous.outputs.image != 'None'
+        env:
+          PREVIOUS: ${{ steps.previous.outputs.image }}
+        run: |
+          aws lambda update-function-code --function-name "$FUNCTION" --image-uri "$PREVIOUS" --architectures arm64 > /dev/null
+          aws lambda wait function-updated-v2 --function-name "$FUNCTION"
