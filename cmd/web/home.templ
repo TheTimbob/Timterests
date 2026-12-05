@@ -78,16 +78,18 @@ templ FeaturedProject(featuredProject *model.Project) {
 		if featuredProject != nil {
 			<a class="home-project" href={ templ.SafeURL("/projects/" + featuredProject.Slug()) }>
 				if featuredProject.Image != "" {
-					<img class="home-project-image" src={ featuredProject.Image } alt=""/>
+					<img class="home-project-image" src={ string(templ.SafeURL(featuredProject.Image)) } alt=""/>
 				}
 				<div class="home-project-body">
 					<h3 class="home-row-title">{ featuredProject.Title }</h3>
 					<p class="home-row-text">{ featuredProject.Preview }</p>
-					<ul class="tag-list" aria-label="Tags">
-						for _, tag := range featuredProject.Tags {
-							<li class="card-tag">{ tag }</li>
-						}
-					</ul>
+					if len(featuredProject.Tags) > 0 {
+						<ul class="tag-list" aria-label="Tags">
+							for _, tag := range featuredProject.Tags {
+								<li class="card-tag">{ tag }</li>
+							}
+						</ul>
+					}
 				</div>
 			</a>
 		} else {
