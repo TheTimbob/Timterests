@@ -209,15 +209,15 @@ templ Base(activePage string, metas ...MetaProps) {
 				<div class={ "site-header-inner", templ.KV("has-nav", showNav(ctx, activePage)) }>
 					<a href="/" class="site-brand">
 						<img src="/assets/images/logo.png" alt="" aria-hidden="true" class="site-logo"/>
-						<span class="site-name">{ Site().Name }</span>
+						<span>{ Site().Name }</span>
 					</a>
 					if showNav(ctx, activePage) {
 						<nav class="nav-header" aria-label="Main navigation" hx-boost="true">
-							<input type="checkbox" id="nav-toggle" class="nav-toggle-input" aria-label="Toggle navigation menu"/>
+							<input type="checkbox" id="nav-toggle" class="nav-toggle-input" aria-label="Toggle navigation menu" aria-controls="nav-links" aria-expanded="false"/>
 							<label for="nav-toggle" class="nav-toggle-label" aria-hidden="true">
 								<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"></path></svg>
 							</label>
-							<div class="nav-links">
+							<div class="nav-links" id="nav-links">
 								<a href="/home" class={ "nav-link", templ.KV("active", activePage == "home") } { currentPage(activePage, "home")... }>Home</a>
 								if showSection(ctx, "articles", activePage) {
 									<a href="/articles" class={ "nav-link", templ.KV("active", activePage == "articles") } { currentPage(activePage, "articles")... }>Articles</a>
@@ -253,7 +253,7 @@ templ Base(activePage string, metas ...MetaProps) {
 			<main id="main-content" class="main-content" aria-live="polite">
 				{ children... }
 			</main>
-			<footer class="banner-footer" hx-boost="true">
+			<footer class="site-footer" hx-boost="true">
 				<p class="copywrite-text">
 					<a href={ templ.SafeURL(Site().RepoURL) } class="nav-footer-link">&copy; { strconv.Itoa(time.Now().Year()) } { Site().AuthorName }</a>
 				</p>
