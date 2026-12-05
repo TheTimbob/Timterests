@@ -315,7 +315,7 @@ a:hover {
 }
 
 .dark .tab-btn {
-  color: #cbd5e1;
+  color: var(--text-dark-soft);
 }
 
 .tab-btn.active {
