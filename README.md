@@ -80,3 +80,24 @@ Regenerate the architecture diagrams in `docs/architecture/` (needs Graphviz and
 ```bash
 make diagrams
 ```
+
+## Deployment
+
+The app runs on Lambda (arm64) behind CloudFront, using the [Lambda Web Adapter](https://github.com/awslabs/aws-lambda-web-adapter) so the same image still runs locally with `docker run`. See `docs/architecture/` for the AWS layout.
+
+On CI success on `main`, `.github/workflows/deploy.yml` assumes the deploy role over GitHub OIDC (no AWS keys), pushes the image to ECR tagged with the commit SHA, updates the function and smoke tests `/health`, putting the previous image back if the smoke test fails. It only runs for pushes to this repo, never a fork's branch. The deploy role needs `lambda:GetFunction` and `lambda:UpdateFunctionCode` on the function, plus push to the repository. It reads these repository variables:
+
+| Variable               | Purpose                         |
+| ---------------------- | ------------------------------- |
+| `AWS_DEPLOY_ROLE_ARN`  | OIDC deploy role                |
+| `AWS_REGION`           | Region of the function and ECR  |
+| `ECR_REPOSITORY`       | ECR repository name             |
+| `LAMBDA_FUNCTION_NAME` | Function to update              |
+| `SITE_URL`             | Public URL for the smoke test   |
+
+The deploy only swaps the image. Configuration lives with the function:
+
+- **Function environment:** `SSM_PARAMETER_PATH`, `AWS_BUCKET_NAME`, `SESSION_NAME`, `SITE_URL` and the non-secret `COGNITO_*` values. Lambda sets `AWS_REGION` itself, and the image sets `PORT`.
+- **SSM Parameter Store** (`SecureString` under `SSM_PARAMETER_PATH`): `SESSION_KEY`, `COGNITO_CLIENT_SECRET` and `ORIGIN_SECRET`. Keep `PORT` out of it.
+
+At startup the app loads every parameter under `SSM_PARAMETER_PATH` as an environment variable named after its last path segment, and exits if the call fails or finds nothing.

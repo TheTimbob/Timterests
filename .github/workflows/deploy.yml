@@ -1,4 +1,4 @@
-name: Deploy to AWS Lightsail
+name: Deploy to AWS Lambda
 
 on:
   workflow_run:
@@ -12,70 +12,60 @@ concurrency:
   group: deploy-production
   cancel-in-progress: false
 
+permissions:
+  id-token: write
+  contents: read
+
 jobs:
   deploy:
-    runs-on: ubuntu-latest
-    if: ${{ github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-24.04-arm
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    env:
+      IMAGE_TAG: ${{ github.event.workflow_run.head_sha }}
+      FUNCTION: ${{ vars.LAMBDA_FUNCTION_NAME }}
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v5
-
-      - name: Install AWS Lightsail CLI
-        run: |
-          curl "https://s3.us-west-2.amazonaws.com/lightsailctl/latest/linux-amd64/lightsailctl" -o "/usr/local/bin/lightsailctl"
-          sudo chmod +x /usr/local/bin/lightsailctl
-
-      - name: Log in to AWS Lightsail
-        uses: aws-actions/configure-aws-credentials@v4
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
-          aws-access-key-id: ${{ secrets.LIGHTSAIL_ACCESS_KEY_ID }}
-          aws-secret-access-key: ${{ secrets.LIGHTSAIL_SECRET_ACCESS_KEY }}
-          aws-region: ${{ secrets.AWS_REGION }}
+          ref: ${{ github.event.workflow_run.head_sha }}
 
-      - name: Build Image
-        run: |
-          docker build -t ${{ secrets.DOCKER_IMAGE_NAME }}:latest .
+      - name: Assume the deploy role
+        uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a # v4.3.1
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
 
-      - name: Push Docker image to Lightsail
-        run: |
-          aws lightsail push-container-image \
-            --service-name ${{ secrets.AWS_LIGHTSAIL_CONTAINER_SERVICE }} \
-            --region ${{ secrets.AWS_REGION }} \
-            --label ${{ secrets.AWS_LIGHTSAIL_SERVICE }} \
-            --image ${{ secrets.DOCKER_IMAGE_NAME }}:latest \
+      - name: Log in to ECR
+        id: ecr
+        uses: aws-actions/amazon-ecr-login@7290e214a610b32bc0eef81748948b6d466a8783 # v2.2.0
 
-      - name: Get New Container Image
+      - name: Build and push image
+        env:
+          IMAGE: ${{ steps.ecr.outputs.registry }}/${{ vars.ECR_REPOSITORY }}:${{ env.IMAGE_TAG }}
         run: |
-          NEW_IMAGE=$(aws lightsail get-container-images \
-            --service-name ${{ secrets.AWS_LIGHTSAIL_CONTAINER_SERVICE }} \
-            --region ${{ secrets.AWS_REGION }} \
-            --query 'containerImages[0].image' \
-            --output text)
-          echo "NEW_IMAGE=$NEW_IMAGE" >> $GITHUB_ENV
+          docker build --platform linux/arm64 --provenance=false -t "$IMAGE" .
+          docker push "$IMAGE"
+          echo "IMAGE=$IMAGE" >> "$GITHUB_ENV"
 
-      - name: Deploy Lightsail Container Service
+      - name: Record the running image
+        id: previous
+        run: echo "image=$(aws lambda get-function --function-name "$FUNCTION" --query Code.ImageUri --output text)" >> "$GITHUB_OUTPUT"
+
+      - name: Update function code
         run: |
-          aws lightsail create-container-service-deployment \
-            --service-name ${{ secrets.AWS_LIGHTSAIL_CONTAINER_SERVICE }} \
-            --containers '{
-              "${{ secrets.AWS_LIGHTSAIL_CONTAINER_NAME }}": {
-                "image": "'"$NEW_IMAGE"'",
-                "ports": {"${{ vars.PORT }}": "HTTP"},
-                "environment": {
-                  "APP_ENV": "${{ vars.APP_ENV }}",
-                  "AWS_REGION": "${{ secrets.AWS_REGION }}",
-                  "AWS_BUCKET_NAME": "${{ secrets.AWS_BUCKET_NAME }}",
-                  "AWS_ACCESS_KEY_ID": "${{ secrets.LIGHTSAIL_ACCESS_KEY_ID }}",
-                  "AWS_SECRET_ACCESS_KEY": "${{ secrets.LIGHTSAIL_SECRET_ACCESS_KEY }}",
-                  "SESSION_NAME": "${{ secrets.SESSION_NAME }}",
-                  "SESSION_KEY": "${{ secrets.SESSION_KEY }}",
-                  "PORT": "${{ vars.PORT }}",
-                  "SITE_URL": "${{ vars.SITE_URL }}",
-                  "COGNITO_DOMAIN": "${{ vars.COGNITO_DOMAIN }}",
-                  "COGNITO_USER_POOL_ID": "${{ vars.COGNITO_USER_POOL_ID }}",
-                  "COGNITO_CLIENT_ID": "${{ vars.COGNITO_CLIENT_ID }}",
-                  "COGNITO_CLIENT_SECRET": "${{ secrets.COGNITO_CLIENT_SECRET }}"
-                }
-              }
-            }' \
-            --public-endpoint '{"containerName": "${{ secrets.AWS_LIGHTSAIL_CONTAINER_NAME }}", "containerPort": ${{ vars.PORT }}}'
+          aws lambda update-function-code --function-name "$FUNCTION" --image-uri "$IMAGE" --architectures arm64 > /dev/null
+          aws lambda wait function-updated-v2 --function-name "$FUNCTION"
+
+      - name: Smoke test
+        run: curl -fsS --retry 5 --retry-delay 5 --retry-all-errors "${{ vars.SITE_URL }}/health"
+
+      - name: Roll back to the previous image
+        if: failure() && steps.previous.outputs.image != '' && steps.previous.outputs.image != 'None'
+        env:
+          PREVIOUS: ${{ steps.previous.outputs.image }}
+        run: |
+          aws lambda update-function-code --function-name "$FUNCTION" --image-uri "$PREVIOUS" --architectures arm64 > /dev/null
+          aws lambda wait function-updated-v2 --function-name "$FUNCTION"
