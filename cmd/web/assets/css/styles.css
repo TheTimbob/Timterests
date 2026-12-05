@@ -1378,7 +1378,7 @@ a:hover {
     padding-right: 1rem;
   }
 
-  .site-header-inner:has(.nav-toggle-label) {
+  .site-header-inner.has-nav {
     padding-right: calc(1rem + 52px);
   }
 
