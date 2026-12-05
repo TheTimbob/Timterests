@@ -1,8 +1,11 @@
 package server_test
 
 import (
+	"bytes"
+	"log"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 
@@ -88,6 +91,27 @@ func TestWrongMethodAndUnknownPathAre404(t *testing.T) {
 				t.Errorf("expected 404, got %d", rec.Code)
 			}
 		})
+	}
+}
+
+func TestNotFoundLogsMethodAndPath(t *testing.T) {
+	handler := newTestServer(t)
+
+	var buf bytes.Buffer
+
+	log.SetOutput(&buf)
+	defer log.SetOutput(os.Stderr)
+
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/no-such-page?token=secret", nil)
+	handler.ServeHTTP(httptest.NewRecorder(), req)
+
+	output := buf.String()
+	if !strings.Contains(output, `GET "/no-such-page"`) {
+		t.Errorf("expected the warning to name the method and path, got: %s", output)
+	}
+
+	if strings.Contains(output, "token") {
+		t.Errorf("expected the warning to leave out the query string, got: %s", output)
 	}
 }
 

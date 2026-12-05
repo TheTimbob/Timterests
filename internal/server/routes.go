@@ -63,7 +63,7 @@ func (s *Server) registerHomeRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /web/home", home)
 
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
-		web.HandleError(w, r, apperrors.NotFound(nil), "routes", "notFound")
+		web.HandleError(w, r, apperrors.NotFound(fmt.Errorf("%s %q", r.Method, r.URL.Path)), "routes", "notFound")
 	})
 }
 
