@@ -8,8 +8,8 @@
   --text-muted: #64748b;
   --text-muted-dark: #94a3b8;
   --content-width: 1040px;
-  --font-mono:
-    ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+  --font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas,
+    monospace;
   --border: #e2e8f0;
   --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
   --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
@@ -770,7 +770,11 @@ a:hover {
     transparent 0
   );
   background-size: 22px 22px;
-  -webkit-mask-image: linear-gradient(to bottom, var(--mask-solid) 30%, transparent);
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    var(--mask-solid) 30%,
+    transparent
+  );
   mask-image: linear-gradient(to bottom, var(--mask-solid) 30%, transparent);
   pointer-events: none;
 }
@@ -1124,6 +1128,7 @@ a:hover {
 
 .button.button-danger:hover {
   background-color: var(--red-deep);
+  color: var(--on-accent);
 }
 
 .dark .button.button-danger {
@@ -1133,6 +1138,7 @@ a:hover {
 
 .dark .button.button-danger:hover {
   background-color: var(--red-strong);
+  color: var(--on-accent);
 }
 
 /* View Options (Filter) */
