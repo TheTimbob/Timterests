@@ -6,149 +6,114 @@ import (
 )
 
 templ HomeForm(latestArticle *model.Article, featuredProject *model.Project) {
-    @Base("home") {
-        @HomeContent(latestArticle, featuredProject)
-    }
+	@Base("home") {
+		@HomeContent(latestArticle, featuredProject)
+	}
 }
 
 templ HomeContent(latestArticle *model.Article, featuredProject *model.Project) {
-	<div id="home-container">
-        @Introduction()
-        <div>
-            @ContentBreakdown()
-        </div>
-		if anyPublic(ctx, "articles", "projects") {
-			<div class="section-grid-2">
-	            if sections.FromContext(ctx).IsPublic("articles") {
-	                @LatestArticle(latestArticle)
-	            }
-	            if sections.FromContext(ctx).IsPublic("projects") {
-	                @FeaturedProject(featuredProject)
-	            }
-			</div>
+	<div id="home-container" class="home" hx-boost="true">
+		@Introduction()
+		if sections.FromContext(ctx).IsPublic("articles") {
+			@LatestArticle(latestArticle)
 		}
-        <div>
-            @CurrentFocus()
-        </div>
+		if sections.FromContext(ctx).IsPublic("projects") {
+			@FeaturedProject(featuredProject)
+		}
+		@CurrentFocus()
 	</div>
 }
 
 templ Introduction() {
-    <div class="intro-section">
-        <p class="home-eyebrow">{ Site().Subtitle }</p>
-        <h1 class="home-title">
-            Welcome to { Site().Name }
-        </h1>
-        <p class="intro-text">
-            A developer's journey through programming languages, frameworks, and technologies.
-            <br/>
-            My personal repository of knowledge, discoveries, and interests from 8+ years of coding.
-        </p>
-    </div>
+	<section class="home-hero">
+		<p class="home-eyebrow">{ Site().Subtitle }</p>
+		<h1 class="home-title">A developer's notebook of languages, tools and things worth remembering.</h1>
+		<p class="home-lead">My personal repository of knowledge, discoveries, and interests from 8+ years of coding.</p>
+		if anyPublic(ctx, "articles", "reading-list", "about") {
+			<div class="home-actions">
+				if sections.FromContext(ctx).IsPublic("articles") {
+					<a href="/articles" class="button">Read the articles</a>
+				}
+				if sections.FromContext(ctx).IsPublic("reading-list") {
+					<a href="/reading-list" class="button button-outline">Reading list</a>
+				}
+				if sections.FromContext(ctx).IsPublic("about") {
+					<a href="/about" class="button button-outline">About me</a>
+				}
+			</div>
+		}
+	</section>
 }
 
-templ ContentBreakdown(){
-    if anyPublic(ctx, "articles", "projects", "reading-list") {
-        <div class="section-grid-3">
-            if sections.FromContext(ctx).IsPublic("articles") {
-                <a href="/articles" class="nav-card">
-                    <div class="card-title highlight-blue">
-                        <i class="fa-solid fa-newspaper"></i>Articles
-                    </div>
-                    <div class="card-body">Technical Posts</div>
-                </a>
-            }
-            if sections.FromContext(ctx).IsPublic("projects") {
-                <a href="/projects" class="nav-card">
-                    <div class="card-title highlight-purple">
-                        <i class="fa-brands fa-github"></i>Projects
-                    </div>
-                    <div class="card-body">Project Showcase</div>
-                </a>
-            }
-            if sections.FromContext(ctx).IsPublic("reading-list") {
-                <a href="/reading-list" class="nav-card">
-                    <div class="card-title highlight-green">
-                        <i class="fa-solid fa-book"></i>Reading
-                    </div>
-                    <div class="card-body">Reading Recommendations</div>
-                </a>
-            }
-        </div>
-    }
-}
-
-templ CurrentFocus() {
-    <div class="card-container-static">
-        <div class="card-content">
-            <h2 class="card-header-center">
-                <i class="fa-solid fa-code"></i>
-                Current Tech Focus
-            </h2>
-            <div class="section-grid-3">
-                <div class="tech-stack-column">
-                    <h3 class="card-title">Popular</h3>
-                    <p class="card-subtitle">TypeScript, React, Python</p>
-                </div>
-                <div class="tech-stack-column">
-                    <h3 class="card-title">Hyped</h3>
-                    <p class="card-subtitle">Go, HTMX</p>
-                </div>
-                <div class="tech-stack-column">
-                    <h3 class="card-title">Tools</h3>
-                    <p class="card-subtitle">NeoVim, Docker, GitHub Actions</p>
-                </div>
-            </div>
-        </div>
-    </div>
+// HomeSectionHeader renders a home section's heading with a link to its full page.
+templ HomeSectionHeader(id, title, href, linkText string) {
+	<div class="home-section-header">
+		<h2 id={ id } class="home-section-title">{ title }</h2>
+		<a href={ templ.SafeURL(href) } class="home-section-link">{ linkText } →</a>
+	</div>
 }
 
 templ LatestArticle(latestArticle *model.Article) {
-    <a class="card-container" href={ templ.SafeURL("/articles/" + latestArticle.Slug()) } hx-boost="true">
-        <div class="card-content">
-            <h2 class="card-header-center">
-                <i class="fa-solid fa-newspaper"></i>
-                Latest Article
-            </h2>
-            if latestArticle != nil {
-                <h2 class="card-subtitle">{ latestArticle.Title }</h2>
-                <div class="card-body">{ latestArticle.Preview }</div>
-                <div class="card-footer-split">
-                    <span class="card-date">{ latestArticle.Date }</span>
-                    <span class="card-body">
-                        Read more →
-                    </span>
-                </div>
-            } else {
-                    <div class="card-body">Article not available.</div>
-            }
-        </div>
-    </a>
+	<section class="home-section" aria-labelledby="latest-heading">
+		@HomeSectionHeader("latest-heading", "Latest writing", "/articles", "All articles")
+		if latestArticle != nil {
+			<article class="home-row">
+				<time class="home-row-date" datetime={ latestArticle.Date }>{ latestArticle.Date }</time>
+				<div class="home-row-body">
+					<h3 class="home-row-title">
+						<a href={ templ.SafeURL("/articles/" + latestArticle.Slug()) }>{ latestArticle.Title }</a>
+					</h3>
+					<p class="home-row-text">{ latestArticle.Preview }</p>
+				</div>
+			</article>
+		} else {
+			<p class="home-row-text">Article not available.</p>
+		}
+	</section>
 }
 
 templ FeaturedProject(featuredProject *model.Project) {
-    <a class="card-container" href={ templ.SafeURL("/projects/" + featuredProject.Slug()) } hx-boost="true">
-        <div class="card-content">
-            <h2 class="card-header-center">
-                <i class="fa-solid fa-diagram-project"></i>
-                Featured Project
-            </h2>
-            if featuredProject != nil {
-                <h2 class="card-subtitle">{ featuredProject.Title }</h2>
-                <div class="card-body">{ featuredProject.Preview }</div>
-                <div class="card-footer-split">
-                    <div class="tag-container">
-                        for _, tag := range featuredProject.Tags {
-                            <p class="card-tag">{ tag }</p>
-                        }
-                    </div>
-                    <span class="card-body">
-                        View project →
-                    </span>
-                </div>
-            } else {
-                <div class="card-body">Project not available.</div>
-            }
-        </div>
-    </a>
+	<section class="home-section" aria-labelledby="project-heading">
+		@HomeSectionHeader("project-heading", "Featured project", "/projects", "All projects")
+		if featuredProject != nil {
+			<a class="home-project" href={ templ.SafeURL("/projects/" + featuredProject.Slug()) }>
+				if featuredProject.Image != "" {
+					<img class="home-project-image" src={ string(templ.SafeURL(featuredProject.Image)) } alt=""/>
+				}
+				<div class="home-project-body">
+					<h3 class="home-row-title">{ featuredProject.Title }</h3>
+					<p class="home-row-text">{ featuredProject.Preview }</p>
+					if len(featuredProject.Tags) > 0 {
+						<ul class="tag-list" aria-label="Tags">
+							for _, tag := range featuredProject.Tags {
+								<li class="card-tag">{ tag }</li>
+							}
+						</ul>
+					}
+				</div>
+			</a>
+		} else {
+			<p class="home-row-text">Project not available.</p>
+		}
+	</section>
+}
+
+templ CurrentFocus() {
+	<section class="home-section" aria-labelledby="focus-heading">
+		<h2 id="focus-heading" class="home-section-title home-section-header">Current tech focus</h2>
+		<dl class="home-focus">
+			<div>
+				<dt>Popular</dt>
+				<dd>TypeScript, React, Python</dd>
+			</div>
+			<div>
+				<dt>Hyped</dt>
+				<dd>Go, HTMX</dd>
+			</div>
+			<div>
+				<dt>Tools</dt>
+				<dd>NeoVim, Docker, GitHub Actions</dd>
+			</div>
+		</dl>
+	</section>
 }
