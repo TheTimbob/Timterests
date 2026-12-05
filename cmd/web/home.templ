@@ -35,6 +35,7 @@ templ HomeContent(latestArticle *model.Article, featuredProject *model.Project) 
 
 templ Introduction() {
     <div class="intro-section">
+        <p class="home-eyebrow">{ Site().Subtitle }</p>
         <h1 class="home-title">
             Welcome to { Site().Name }
         </h1>
@@ -86,16 +87,16 @@ templ CurrentFocus() {
             </h2>
             <div class="section-grid-3">
                 <div class="tech-stack-column">
-                    <h1 class="card-title">Popular</h1>
-                    <h2 class="card-subtitle">TypeScript, React, Python</h2>
+                    <h3 class="card-title">Popular</h3>
+                    <p class="card-subtitle">TypeScript, React, Python</p>
                 </div>
                 <div class="tech-stack-column">
-                    <h1 class="card-title">Hyped</h1>
-                    <h2 class="card-subtitle">Go, HTMX</h2>
+                    <h3 class="card-title">Hyped</h3>
+                    <p class="card-subtitle">Go, HTMX</p>
                 </div>
                 <div class="tech-stack-column">
-                    <h1 class="card-title">Tools</h1>
-                    <h2 class="card-subtitle">NeoVim, Docker, GitHub Actions</h2>
+                    <h3 class="card-title">Tools</h3>
+                    <p class="card-subtitle">NeoVim, Docker, GitHub Actions</p>
                 </div>
             </div>
         </div>

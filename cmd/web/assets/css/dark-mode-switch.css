@@ -1,7 +1,6 @@
 .dark-mode-switch {
-  display: inline;
+  display: inline-flex;
   position: relative;
-  float: right;
 }
 
 .dark-mode-switch-input {
@@ -20,8 +19,8 @@
   display: inline-block;
   width: 60px;
   height: 30px;
-  background-color: #2b2b2b;
-  border: 5px solid #5b5b5b;
+  background-color: var(--switch-track);
+  border: 5px solid var(--switch-border);
   border-radius: 9999px;
   cursor: pointer;
   overflow: hidden;
@@ -35,16 +34,16 @@
   display: block;
   width: 20px;
   height: 20px;
-  background-color: #a9a9a9;
+  background-color: var(--switch-thumb);
   border-radius: 9999px;
-  box-shadow: 10px 0px 0 0 rgba(#000000, 0.2) inset;
+  box-shadow: 10px 0px 0 0 var(--switch-inset) inset;
 
   &::before,
   &::after {
     position: absolute;
     content: "";
     display: block;
-    background-color: #2b2b2b;
+    background-color: var(--switch-track);
     border-radius: 9999px;
   }
 
@@ -53,7 +52,7 @@
     right: -2px;
     width: 15px;
     height: 15px;
-    background-color: #2b2b2b;
+    background-color: var(--switch-track);
     opacity: 1;
   }
 }
@@ -61,12 +60,12 @@
 /* Drive the indicator from the applied theme rather than the checkbox state, so
    it cannot disagree with the page while scripts are still initialising. */
 html:not(.dark) .dark-mode-switch-label {
-  background-color: #8fb5f5;
-  border-color: #347cf8;
+  background-color: var(--switch-track-light);
+  border-color: var(--switch-border-light);
 
   .dark-mode-switch-indicator {
-    background-color: #ecd21f;
-    box-shadow: 0 0 12px #f5d63d;
+    background-color: var(--switch-thumb-light);
+    box-shadow: 0 0 12px var(--switch-glow-light);
     transform: translate(-50%, -50%) translateX(72%);
 
     &::before {

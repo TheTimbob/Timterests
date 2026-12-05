@@ -80,6 +80,15 @@ func showNav(ctx context.Context, activePage string) bool {
 	return slices.ContainsFunc(sections.Names(), func(name string) bool { return showSection(ctx, name, activePage) })
 }
 
+// currentPage marks the nav link of the page being shown with aria-current, so screen readers announce it.
+func currentPage(activePage, page string) templ.Attributes {
+	if activePage == page {
+		return templ.Attributes{"aria-current": "page"}
+	}
+
+	return templ.Attributes{}
+}
+
 func resolvedMeta(activePage string, metas []MetaProps) MetaProps {
 	var m MetaProps
 
@@ -196,52 +205,58 @@ templ Base(activePage string, metas ...MetaProps) {
 		</head>
 		<body>
 			<a href="#main-content" class="skip-link">Skip to content</a>
-			<header class="banner-header" hx-boost="true">
-				<a href="/" class="banner-title-link">
-					<img src="/assets/images/logo.png" alt="" aria-hidden="true" class="banner-logo"/>
-					<h1 class="banner-title">{ Site().Name }</h1>
-				</a>
-				<div class="dark-mode-switch">
-					<input type="checkbox" class="dark-mode-switch-input" id="dark-mode-switch" aria-label="Toggle dark mode"/>
-					<label class="dark-mode-switch-label" for="dark-mode-switch">
-						<span class="dark-mode-switch-indicator"></span>
-					</label>
-				</div>
-				<p class="banner-subtitle">{ Site().Subtitle }</p>
-			</header>
-			if showNav(ctx, activePage) {
-				<nav class="nav-header" aria-label="Main navigation" hx-boost="true">
-					<input type="checkbox" id="nav-toggle" class="nav-toggle-input" aria-label="Toggle navigation menu"/>
-					<label for="nav-toggle" class="nav-toggle-label" aria-hidden="true"><i class="fa-solid fa-bars"></i></label>
-					<div class="nav-links">
-						<a href="/home" class={ "nav-link", templ.KV("active", activePage == "home") }><i class="fa-solid fa-house" aria-hidden="true"></i> Home</a>
-						if showSection(ctx, "articles", activePage) {
-							<a href="/articles" class={ "nav-link", templ.KV("active", activePage == "articles") }><i class="fa-solid fa-newspaper" aria-hidden="true"></i> Articles</a>
-						}
-						if showSection(ctx, "projects", activePage) {
-							<a href="/projects" class={ "nav-link", templ.KV("active", activePage == "projects") }><i class="fa-brands fa-github" aria-hidden="true"></i> Projects</a>
-						}
-						if showSection(ctx, "reading-list", activePage) {
-							<a href="/reading-list" class={ "nav-link", templ.KV("active", activePage == "reading-list") }><i class="fa-solid fa-book" aria-hidden="true"></i> Reading List</a>
-						}
-						if showSection(ctx, "about", activePage) {
-							<a href="/about" class={ "nav-link", templ.KV("active", activePage == "about") }><i class="fa-solid fa-question" aria-hidden="true"></i> About</a>
-						}
-						if showSection(ctx, "letters", activePage) {
-							<a href="/letters" class={ "nav-link", templ.KV("active", activePage == "letters") }><i class="fa-solid fa-envelope" aria-hidden="true"></i> Letters</a>
-						}
-						if isAdminPage(ctx, activePage) {
-							<a href="/admin" class={ "nav-link", templ.KV("active", activePage == "admin") }><i class="fa-solid fa-gauge" aria-hidden="true"></i> Admin</a>
-							<a href="/writer" class={ "nav-link", templ.KV("active", activePage == "writer") }><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i> Writer</a>
-							<form hx-post="/logout" class="logout-form"><button type="submit" class="nav-link"><i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i> Sign out</button></form>
-						}
+			<header class="site-header" hx-boost="true">
+				<div class={ "site-header-inner", templ.KV("has-nav", showNav(ctx, activePage)) }>
+					<a href="/" class="site-brand">
+						<img src="/assets/images/logo.png" alt="" aria-hidden="true" class="site-logo"/>
+						<span>{ Site().Name }</span>
+					</a>
+					if showNav(ctx, activePage) {
+						<nav class="nav-header" aria-label="Main navigation" hx-boost="true">
+							<input type="checkbox" id="nav-toggle" class="nav-toggle-input" aria-label="Toggle navigation menu" aria-controls="nav-links" aria-expanded="false"/>
+							<label for="nav-toggle" class="nav-toggle-label" aria-hidden="true">
+								<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"></path></svg>
+							</label>
+							<div class="nav-links" id="nav-links">
+								<a href="/home" class={ "nav-link", templ.KV("active", activePage == "home") } { currentPage(activePage, "home")... }>Home</a>
+								if showSection(ctx, "articles", activePage) {
+									<a href="/articles" class={ "nav-link", templ.KV("active", activePage == "articles") } { currentPage(activePage, "articles")... }>Articles</a>
+								}
+								if showSection(ctx, "projects", activePage) {
+									<a href="/projects" class={ "nav-link", templ.KV("active", activePage == "projects") } { currentPage(activePage, "projects")... }>Projects</a>
+								}
+								if showSection(ctx, "reading-list", activePage) {
+									<a href="/reading-list" class={ "nav-link", templ.KV("active", activePage == "reading-list") } { currentPage(activePage, "reading-list")... }>Reading List</a>
+								}
+								if showSection(ctx, "about", activePage) {
+									<a href="/about" class={ "nav-link", templ.KV("active", activePage == "about") } { currentPage(activePage, "about")... }>About</a>
+								}
+								if showSection(ctx, "letters", activePage) {
+									<a href="/letters" class={ "nav-link", templ.KV("active", activePage == "letters") } { currentPage(activePage, "letters")... }>Letters</a>
+								}
+								if isAdminPage(ctx, activePage) {
+									<a href="/admin" class={ "nav-link", templ.KV("active", activePage == "admin") } { currentPage(activePage, "admin")... }>Admin</a>
+									<a href="/writer" class={ "nav-link", templ.KV("active", activePage == "writer") } { currentPage(activePage, "writer")... }>Writer</a>
+									<form hx-post="/logout" class="logout-form"><button type="submit" class="nav-link">Sign out</button></form>
+								}
+							</div>
+						</nav>
+					}
+					<div class="dark-mode-switch">
+						<input type="checkbox" class="dark-mode-switch-input" id="dark-mode-switch" aria-label="Toggle dark mode"/>
+						<label class="dark-mode-switch-label" for="dark-mode-switch">
+							<span class="dark-mode-switch-indicator"></span>
+						</label>
 					</div>
-				</nav>
-			}
+				</div>
+			</header>
 			<main id="main-content" class="main-content" aria-live="polite">
 				{ children... }
 			</main>
-			<footer class="banner-footer" hx-boost="true">
+			<footer class="site-footer" hx-boost="true">
+				<p class="copywrite-text">
+					<a href={ templ.SafeURL(Site().RepoURL) } class="nav-footer-link">&copy; { strconv.Itoa(time.Now().Year()) } { Site().AuthorName }</a>
+				</p>
 				if showNav(ctx, activePage) {
 					<nav class="footer-nav" aria-label="Footer navigation">
 						<a href="/home" class="nav-footer-link">Home</a>
@@ -268,9 +283,6 @@ templ Base(activePage string, metas ...MetaProps) {
 						}
 					</nav>
 				}
-				<p class="copywrite-text">
-					<a href={ templ.SafeURL(Site().RepoURL) } class="nav-footer-link">&copy; { strconv.Itoa(time.Now().Year()) } { Site().AuthorName }</a>
-				</p>
 			</footer>
 			if url := os.Getenv("GOATCOUNTER_URL"); url != "" {
 				<script data-goatcounter={ "https://" + url + "/count" }
