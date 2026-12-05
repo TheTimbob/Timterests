@@ -9,8 +9,12 @@ function handleViewChange(button) {
 }
 
 function setActiveTab(button) {
-    document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.classList.remove('active');
+        btn.setAttribute('aria-pressed', 'false');
+    });
     button.classList.add('active');
+    button.setAttribute('aria-pressed', 'true');
 }
 
 // The mobile menu is a CSS-only checkbox toggle. Mirror its state in
