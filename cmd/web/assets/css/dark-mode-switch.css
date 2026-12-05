@@ -1,7 +1,6 @@
 .dark-mode-switch {
-  display: inline;
+  display: inline-flex;
   position: relative;
-  float: right;
 }
 
 .dark-mode-switch-input {
