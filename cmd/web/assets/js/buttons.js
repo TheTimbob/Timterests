@@ -5,7 +5,7 @@ function handleViewChange(button) {
     });
     button.classList.add('active');
     button.setAttribute('aria-pressed', 'true');
-    button.parentElement.querySelector("[name='design']").value = button.dataset.design;
+    button.parentElement.querySelector("[name='design']").setAttribute('value', button.dataset.design);
 }
 
 function setActiveTab(button) {
