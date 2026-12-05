@@ -1,14 +1,24 @@
 package web
 
+// hasProfile reports whether the about document sets any of the At a glance fields.
+func hasProfile(about About) bool {
+	return about.Name != "" || about.Specialty != "" || about.Location != "" || about.GitHub != "" || about.Email != ""
+}
+
 templ AboutForm(about About) {
 	@Base("about") {
 		<div id="about-container">
-			<h1 class="category-title">{ about.Title }</h1>
-			<div class="about-tabs">
-				<button class="tab-btn active" hx-get="/about/tab?tab=bio" hx-target=".tab-content" hx-swap="innerHTML" onclick="setActiveTab(this)">Bio</button>
-				<button class="tab-btn" hx-get="/about/tab?tab=skills" hx-target=".tab-content" hx-swap="innerHTML" onclick="setActiveTab(this)">Skills</button>
-				<button class="tab-btn" hx-get="/about/tab?tab=work" hx-target=".tab-content" hx-swap="innerHTML" onclick="setActiveTab(this)">Experience</button>
-				<button class="tab-btn" hx-get="/about/tab?tab=education" hx-target=".tab-content" hx-swap="innerHTML" onclick="setActiveTab(this)">Education</button>
+			<header class="about-header">
+				<h1 class="category-title">{ about.Title }</h1>
+				if about.Subtitle != "" {
+					<p class="about-lead">{ about.Subtitle }</p>
+				}
+			</header>
+			<div class="about-tabs" role="group" aria-label="About sections">
+				<button type="button" class="tab-btn active" aria-pressed="true" hx-get="/about/tab?tab=bio" hx-target=".tab-content" hx-swap="innerHTML" onclick="setActiveTab(this)">Bio</button>
+				<button type="button" class="tab-btn" aria-pressed="false" hx-get="/about/tab?tab=skills" hx-target=".tab-content" hx-swap="innerHTML" onclick="setActiveTab(this)">Skills</button>
+				<button type="button" class="tab-btn" aria-pressed="false" hx-get="/about/tab?tab=work" hx-target=".tab-content" hx-swap="innerHTML" onclick="setActiveTab(this)">Experience</button>
+				<button type="button" class="tab-btn" aria-pressed="false" hx-get="/about/tab?tab=education" hx-target=".tab-content" hx-swap="innerHTML" onclick="setActiveTab(this)">Education</button>
 			</div>
 			<div class="tab-content">
 				@BioTab(about)
@@ -18,40 +28,48 @@ templ AboutForm(about About) {
 }
 
 templ BioTab(about About) {
-	<div class="about-profile">
-		if about.Name != "" {
-			<div class="about-profile-row">
-				<span class="about-profile-label"><i class="fa-solid fa-user"></i> Name</span>
-				<span class="about-profile-value">{ about.Name }</span>
-			</div>
-		}
-		if about.Specialty != "" {
-			<div class="about-profile-row">
-				<span class="about-profile-label"><i class="fa-solid fa-code"></i> Specialty</span>
-				<span class="about-profile-value">{ about.Specialty }</span>
-			</div>
-		}
-		if about.Location != "" {
-			<div class="about-profile-row">
-				<span class="about-profile-label"><i class="fa-solid fa-location-dot"></i> Location</span>
-				<span class="about-profile-value">{ about.Location }</span>
-			</div>
-		}
-		if about.GitHub != "" {
-			<div class="about-profile-row">
-				<span class="about-profile-label"><i class="fa-brands fa-github"></i> GitHub</span>
-				<a href={ templ.SafeURL("https://github.com/" + about.GitHub) } class="about-profile-link" target="_blank" rel="noopener noreferrer">{ about.GitHub }</a>
-			</div>
-		}
-		if about.Email != "" {
-			<div class="about-profile-row">
-				<span class="about-profile-label"><i class="fa-solid fa-envelope"></i> Email</span>
-				<a href={ templ.SafeURL("mailto:" + about.Email) } class="about-profile-link">{ about.Email }</a>
-			</div>
+	<div class="about-bio">
+		<div class="about-prose">
+			@templ.Raw(about.Body)
+		</div>
+		if hasProfile(about) {
+			<aside class="about-profile" aria-label="At a glance">
+				<h2 class="about-profile-heading">At a glance</h2>
+				<dl class="about-profile-list">
+					if about.Name != "" {
+						<div class="about-profile-row">
+							<dt class="about-profile-label">Name</dt>
+							<dd class="about-profile-value">{ about.Name }</dd>
+						</div>
+					}
+					if about.Specialty != "" {
+						<div class="about-profile-row">
+							<dt class="about-profile-label">Specialty</dt>
+							<dd class="about-profile-value">{ about.Specialty }</dd>
+						</div>
+					}
+					if about.Location != "" {
+						<div class="about-profile-row">
+							<dt class="about-profile-label">Location</dt>
+							<dd class="about-profile-value">{ about.Location }</dd>
+						</div>
+					}
+					if about.GitHub != "" {
+						<div class="about-profile-row">
+							<dt class="about-profile-label">GitHub</dt>
+							<dd class="about-profile-value"><a href={ templ.SafeURL("https://github.com/" + about.GitHub) } class="about-profile-link" target="_blank" rel="noopener noreferrer">{ about.GitHub }</a></dd>
+						</div>
+					}
+					if about.Email != "" {
+						<div class="about-profile-row">
+							<dt class="about-profile-label">Email</dt>
+							<dd class="about-profile-value"><a href={ templ.SafeURL("mailto:" + about.Email) } class="about-profile-link">{ about.Email }</a></dd>
+						</div>
+					}
+				</dl>
+			</aside>
 		}
 	</div>
-	<hr class="about-divider"/>
-	@templ.Raw(about.Body)
 }
 
 templ SkillsTab(skills []Skill) {
