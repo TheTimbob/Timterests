@@ -11,7 +11,7 @@ type Card struct {
 }
 
 templ (c Card) LargeCard() {
-	<a class={ "card-container", templ.KV("card-no-date", c.Date == "") } href={ templ.SafeURL(c.Get) } hx-boost="true">
+	<a class={ "card-container", templ.KV("card-no-date", c.Date == "") } href={ templ.SafeURL(c.Get) } hx-boost="true" aria-label={ c.Title }>
 		@c.renderDate()
 		<div class="card-content">
 			@CardTitleContainer(c.Title, c.Subtitle)
@@ -23,7 +23,7 @@ templ (c Card) LargeCard() {
 }
 
 templ (c Card) MiniCard() {
-	<a class="mini-card-container" href={ templ.SafeURL(c.Get) } hx-boost="true">
+	<a class="mini-card-container" href={ templ.SafeURL(c.Get) } hx-boost="true" aria-label={ c.Title }>
 		@c.renderImage()
 		<div class="card-content">
 			<h2 class="card-title">{ c.Title }</h2>
