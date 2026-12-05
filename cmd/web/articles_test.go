@@ -88,7 +88,7 @@ func TestArticleListRendering(t *testing.T) {
 			t.Error("expected at least one article to be rendered, but none were")
 		}
 		// Expect the tag to contain the body of the tag filter.
-		if actualTag := doc.Find(`p.card-tag`).First().Text(); actualTag != tag {
+		if actualTag := doc.Find(`li.card-tag`).First().Text(); actualTag != tag {
 			t.Errorf("expected selected tag %q, got %q", tag, actualTag)
 		}
 	})
