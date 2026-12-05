@@ -1,77 +1,77 @@
 package components
 
 type Card struct {
-    Title       string
-    Subtitle    string
-    Date        string
-    Preview     string
-    ImagePath   string
-    Get         string
-    Tags        []string
+	Title     string
+	Subtitle  string
+	Date      string
+	Preview   string
+	ImagePath string
+	Get       string
+	Tags      []string
 }
 
 templ (c Card) LargeCard() {
-	<a class="card-container" href={ templ.SafeURL(c.Get) } hx-boost="true" aria-label={ c.Title }>
-        @c.renderImage(c.Title)
-        <div class="card-content">
-            @CardTitleContainer(c.Title, c.Subtitle)
-            <div class="card-body">
-                { c.Preview }
-            </div>
-            @c.renderDate()
-            @c.renderTags()
-        </div>
+	<a class={ "card-container", templ.KV("card-no-date", c.Date == "") } href={ templ.SafeURL(c.Get) } hx-boost="true">
+		@c.renderDate()
+		<div class="card-content">
+			@CardTitleContainer(c.Title, c.Subtitle)
+			<p class="card-body">{ c.Preview }</p>
+			@c.renderTags()
+		</div>
+		@c.renderImage()
 	</a>
 }
 
 templ (c Card) MiniCard() {
-	<a class="mini-card-container" href={ templ.SafeURL(c.Get) } hx-boost="true" aria-label={ c.Title }>
-        @c.renderImage(c.Title)
-        <div class="card-content">
-			<div class="card-title-container">
-				<h2 class="card-subtitle">{ c.Title }</h2>
-			</div>
-            @c.renderDate()
-            @c.renderTags()
+	<a class="mini-card-container" href={ templ.SafeURL(c.Get) } hx-boost="true">
+		@c.renderImage()
+		<div class="card-content">
+			<h2 class="card-title">{ c.Title }</h2>
+			@c.renderDate()
+			@c.renderTags()
 		</div>
 	</a>
 }
 
 templ (c Card) LinkCard() {
-    <a class="link-item" href={ templ.SafeURL(c.Get) } hx-boost="true" aria-label={ c.Title }>
-        if c.Date != "" {
-            <p>{ c.Date } - { c.Title } </p>
-        } else {
-            <p>{ c.Title }</p>
-        }
-    </a>
+	<a class="link-item" href={ templ.SafeURL(c.Get) } hx-boost="true">
+		if c.Date != "" {
+			<p>{ c.Date } - { c.Title } </p>
+		} else {
+			<p>{ c.Title }</p>
+		}
+	</a>
 }
 
-templ (c Card) renderImage(altText string) {
-    if c.ImagePath != "" {
-        <div class="card-image">
-            <img src={ string(templ.SafeURL(c.ImagePath)) } alt={ altText }>
-        </div>
-    }
+templ (c Card) renderImage() {
+	if c.ImagePath != "" {
+		<div class="card-image">
+			<img src={ string(templ.SafeURL(c.ImagePath)) } alt=""/>
+		</div>
+	}
 }
 
 templ (c Card) renderDate() {
-    if c.Date != "" {
-        <p class="card-date">{ c.Date }</p>
-    }
+	if c.Date != "" {
+		<p class="card-date">{ c.Date }</p>
+	}
 }
 
 templ (c Card) renderTags() {
-    <div class="tag-container">
-        for _, tag := range c.Tags {
-            <p class="card-tag">{ tag }</p>
-        }
-    </div>
+	if len(c.Tags) > 0 {
+		<ul class="tag-list" aria-label="Tags">
+			for _, tag := range c.Tags {
+				<li class="card-tag">{ tag }</li>
+			}
+		</ul>
+	}
 }
 
 templ CardTitleContainer(title, subtitle string) {
-    <div class="card-title-container">
-        <h2 class="card-title">{ title }</h2>
-        <p class="card-subtitle">{ subtitle }</p>
-    </div>
+	<div class="card-title-container">
+		<h2 class="card-title">{ title }</h2>
+		if subtitle != "" {
+			<p class="card-subtitle">{ subtitle }</p>
+		}
+	</div>
 }

@@ -91,7 +91,7 @@ func TestReadingListRendering(t *testing.T) {
 		// Expect the tag to be in the card tags.
 		foundTag := false
 
-		doc.Find(`p.card-tag`).Each(func(_ int, s *goquery.Selection) {
+		doc.Find(`li.card-tag`).Each(func(_ int, s *goquery.Selection) {
 			if s.Text() == tag {
 				foundTag = true
 			}
