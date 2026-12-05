@@ -179,12 +179,12 @@ func TestWriteDocumentHandler(t *testing.T) {
 
 		web.WriteDocumentHandler(rec, req, *s, a)
 
-		if rec.Code != http.StatusSeeOther {
-			t.Errorf("expected redirect 303, got %d", rec.Code)
+		if rec.Code != http.StatusNoContent {
+			t.Errorf("expected 204, got %d", rec.Code)
 		}
 
-		if loc := rec.Header().Get("Location"); loc != "/writer" {
-			t.Errorf("expected redirect to /writer, got %q", loc)
+		if loc := rec.Header().Get("Hx-Redirect"); loc != "/writer" {
+			t.Errorf("expected HX-Redirect to /writer, got %q", loc)
 		}
 	})
 

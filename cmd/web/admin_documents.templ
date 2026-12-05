@@ -81,10 +81,9 @@ templ AdminDocumentsTable(params AdminDocumentsParams) {
 							<td>{ storage.FormatFileSize(doc.Size) }</td>
 							<td>{ doc.LastModified.Format("2006-01-02 15:04") }</td>
 							<td class="admin-row-actions">
-								<form method="POST" action="/writer" class="action-form">
+								<form method="GET" action="/writer" class="action-form">
 									<input type="hidden" name="document-type" value={ doc.DocType }/>
 									<input type="hidden" name="document-key" value={ doc.Key }/>
-									<input type="hidden" name="type-id" value={ strconv.Itoa(doc.Index) }/>
 									<button type="submit" class="button button-sm">Edit</button>
 								</form>
 								<form method="GET" action="/download" class="action-form">

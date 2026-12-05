@@ -163,7 +163,7 @@ func WriteDocumentHandler(w http.ResponseWriter, r *http.Request, s storage.Stor
 		return
 	}
 
-	http.Redirect(w, r, "/writer", http.StatusSeeOther)
+	RedirectPage(w, "/writer")
 }
 
 func loadRawDoc[T any, PT interface {

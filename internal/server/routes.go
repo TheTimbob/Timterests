@@ -144,7 +144,6 @@ func (s *Server) registerAdminRoutes(mux *http.ServeMux) {
 		web.UploadDocumentHandler(w, r, *s.Storage, s.auth)
 	}))
 	mux.Handle("GET /writer", s.requireAuth(s.writerPage))
-	mux.Handle("POST /writer", s.requireAuth(s.writerPage))
 	mux.Handle("GET /writer/form", s.requireAuth(func(w http.ResponseWriter, r *http.Request) {
 		web.WriterFormHandler(w, r, r.URL.Query().Get("document-type"), s.auth)
 	}))
@@ -220,12 +219,19 @@ func (s *Server) registerSiteRoutes(mux *http.ServeMux) {
 // requireAuth redirects unauthenticated requests to the login page. Applied at
 // registration so a new admin route is covered by wrapping it rather than by
 // remembering a guard clause. Handlers keep their own auth checks for direct calls;
-// the method is enforced only by the route pattern.
+// the method is enforced only by the route pattern. Every POST comes from htmx or
+// downloadForm, so a signed-out POST gets HX-Redirect rather than a redirect the XHR would follow.
 func (s *Server) requireAuth(next http.HandlerFunc) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", noStoreCacheControl)
 
 		if !auth.IsAdmin(r.Context()) {
+			if r.Method == http.MethodPost {
+				web.RedirectPage(w, "/login")
+
+				return
+			}
+
 			http.Redirect(w, r, "/login", http.StatusSeeOther)
 
 			return
