@@ -180,6 +180,7 @@ templ Base(activePage string, metas ...MetaProps) {
 			<meta name="viewport" content="width=device-width,initial-scale=1"/>
 			<title>{ resolvedMeta(activePage, metas).Title }</title>
 			@headMeta(activePage, resolvedMeta(activePage, metas))
+			<script src="/assets/js/signed-requests.js"></script>
 			<script src="/assets/js/htmx.min.js"></script>
 			<script src="/assets/js/dark-mode.js"></script>
 			<script src="/assets/js/buttons.js"></script>
@@ -232,7 +233,7 @@ templ Base(activePage string, metas ...MetaProps) {
 						if isAdminPage(ctx, activePage) {
 							<a href="/admin" class={ "nav-link", templ.KV("active", activePage == "admin") }><i class="fa-solid fa-gauge" aria-hidden="true"></i> Admin</a>
 							<a href="/writer" class={ "nav-link", templ.KV("active", activePage == "writer") }><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i> Writer</a>
-							<form action="/logout" method="post" class="logout-form" hx-boost="false"><button type="submit" class="nav-link"><i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i> Sign out</button></form>
+							<form hx-post="/logout" class="logout-form"><button type="submit" class="nav-link"><i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i> Sign out</button></form>
 						}
 					</div>
 				</nav>
@@ -263,7 +264,7 @@ templ Base(activePage string, metas ...MetaProps) {
 						if isAdminPage(ctx, activePage) {
 							<a href="/admin/documents" class="nav-footer-link">Documents</a>
 							<a href="/writer" class="nav-footer-link">Writer</a>
-							<form action="/logout" method="post" class="logout-form" hx-boost="false"><button type="submit" class="nav-footer-link">Sign out</button></form>
+							<form hx-post="/logout" class="logout-form"><button type="submit" class="nav-footer-link">Sign out</button></form>
 						}
 					</nav>
 				}

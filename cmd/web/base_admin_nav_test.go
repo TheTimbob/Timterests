@@ -16,7 +16,7 @@ import (
 
 // adminLinks select the controls that only appear in the nav on admin pages.
 func adminLinks() []string {
-	return []string{`a[href="/admin/documents"]`, `a[href="/writer"]`, `form[action="/logout"]`}
+	return []string{`a[href="/admin/documents"]`, `a[href="/writer"]`, `form[hx-post="/logout"]`}
 }
 
 // renderBaseHTML renders Base for activePage and returns the raw HTML.
@@ -87,7 +87,7 @@ func TestBaseAlwaysLinksAdmin(t *testing.T) {
 	}
 }
 
-// Nav links are boosted, except the sign-out form, whose redirect to Cognito an XHR can't follow.
+// Nav links are boosted, and sign-out posts through htmx so the request carries its body hash.
 func TestBaseBoostsNavigation(t *testing.T) {
 	doc := renderBase(t, context.Background(), "admin")
 
@@ -95,16 +95,13 @@ func TestBaseBoostsNavigation(t *testing.T) {
 		t.Errorf("expected the main nav to be boosted, got hx-boost=%q", boost)
 	}
 
-	forms := doc.Find(`form[action="/logout"][method="post"]`)
-	if forms.Length() == 0 {
-		t.Error("expected sign-out to be a POST form")
+	if doc.Find(`form[hx-post="/logout"]`).Length() == 0 {
+		t.Error("expected sign-out to post through htmx")
 	}
 
-	forms.Each(func(_ int, s *goquery.Selection) {
-		if boost, _ := s.Attr("hx-boost"); boost != "false" {
-			t.Errorf("expected sign-out to opt out of boosting, got hx-boost=%q", boost)
-		}
-	})
+	if doc.Find(`form[method="post"], form[method="POST"]`).Length() != 0 {
+		t.Error("expected no plain POST forms, which can't send the body hash")
+	}
 }
 
 func TestAuthIsAdminDefaultsFalse(t *testing.T) {

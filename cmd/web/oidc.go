@@ -72,12 +72,12 @@ func LogoutHandler(w http.ResponseWriter, r *http.Request, a *auth.Auth, o *auth
 	}
 
 	if o.Configured() {
-		http.Redirect(w, r, o.LogoutURL(), http.StatusSeeOther)
+		RedirectPage(w, o.LogoutURL())
 
 		return
 	}
 
-	http.Redirect(w, r, "/", http.StatusSeeOther)
+	RedirectPage(w, "/")
 }
 
 func renderLoginError(w http.ResponseWriter, r *http.Request, message string, status int) {

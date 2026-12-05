@@ -21,7 +21,7 @@ templ WriterDisplay(data WriterFormData) {
 }
 
 templ WriterFormContent(data WriterFormData) {
-    <form id="writer-form" action="/write" method="post">
+    <form id="writer-form" hx-post="/write" hx-on::response-error="showErrorPage(event)">
         @DocumentTypeComponent(data.DocType)
         <div class="form-field">
             <label class="form-label" for="title">Title:</label>

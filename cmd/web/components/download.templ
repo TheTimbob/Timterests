@@ -2,7 +2,7 @@ package components
 
 templ DownloadNewDocumentButton(userIsAdmin bool) {
     if userIsAdmin {
-        <button type="submit" class="button" formaction="/download/new">
+        <button type="button" class="button" formaction="/download/new" onclick="downloadForm(this)">
             Download
         </button>
     }

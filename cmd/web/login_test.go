@@ -4,9 +4,11 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"timterests/cmd/web"
+	"timterests/internal/auth"
 
 	"github.com/PuerkitoBio/goquery"
 )
@@ -94,5 +96,45 @@ func TestLoginHandlerWithoutOIDC(t *testing.T) {
 
 	if doc.Find("a[href='/auth/login']").Length() != 0 {
 		t.Error("expected no sign-in link when Cognito is unconfigured")
+	}
+}
+
+// Sign-out posts through htmx, so it must reply with HX-Redirect, not a 303 the XHR would follow to Cognito.
+func TestLogoutHandlerRedirectsThePage(t *testing.T) {
+	tests := []struct {
+		name string
+		oidc bool
+		want string
+	}{
+		{"hands off to Cognito when configured", true, "https://example.auth.us-east-2.amazoncognito.com/logout?"},
+		{"returns home otherwise", false, "/"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if tt.oidc {
+				enableOIDC(t)
+			}
+
+			a, addAuthCookie := testAuthentication(t)
+			req := httptest.NewRequestWithContext(context.Background(), http.MethodPost, "/logout", nil)
+			addAuthCookie(req)
+
+			rec := httptest.NewRecorder()
+			web.LogoutHandler(rec, req, a, auth.NewOIDC(auth.OIDCConfigFromEnv(), a))
+
+			if rec.Code != http.StatusNoContent {
+				t.Errorf("expected 204, got %d", rec.Code)
+			}
+
+			if got := rec.Header().Get("Hx-Redirect"); !strings.HasPrefix(got, tt.want) {
+				t.Errorf("expected HX-Redirect starting %q, got %q", tt.want, got)
+			}
+
+			cookies := rec.Result().Cookies()
+			if len(cookies) == 0 || cookies[0].MaxAge >= 0 {
+				t.Error("expected the session cookie to be cleared")
+			}
+		})
 	}
 }

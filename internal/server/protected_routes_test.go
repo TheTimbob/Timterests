@@ -23,7 +23,6 @@ func protectedRoutes() []string {
 		"GET /admin/upload",
 		"POST /admin/upload",
 		"GET /writer",
-		"POST /writer",
 		"GET /writer/form",
 		"POST /write",
 		"GET /download",
@@ -53,12 +52,17 @@ func TestProtectedRoutesRedirectWhenSignedOut(t *testing.T) {
 
 			handler.ServeHTTP(rec, req)
 
-			if rec.Code != http.StatusSeeOther {
-				t.Errorf("expected a redirect, got %d", rec.Code)
+			wantCode, header := http.StatusSeeOther, "Location"
+			if method == http.MethodPost {
+				wantCode, header = http.StatusNoContent, "Hx-Redirect"
 			}
 
-			if loc := rec.Header().Get("Location"); loc != "/login" {
-				t.Errorf("expected redirect to /login, got %q", loc)
+			if rec.Code != wantCode {
+				t.Errorf("expected %d, got %d", wantCode, rec.Code)
+			}
+
+			if loc := rec.Header().Get(header); loc != "/login" {
+				t.Errorf("expected %s to /login, got %q", header, loc)
 			}
 
 			if cc := rec.Header().Get("Cache-Control"); cc != "no-store" {
