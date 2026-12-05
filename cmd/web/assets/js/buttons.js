@@ -1,6 +1,11 @@
 function handleViewChange(button) {
-    button.parentElement.querySelectorAll('.view-btn').forEach(e => e.classList.remove('active'));
+    button.parentElement.querySelectorAll('.view-btn').forEach(e => {
+        e.classList.remove('active');
+        e.setAttribute('aria-pressed', 'false');
+    });
     button.classList.add('active');
+    button.setAttribute('aria-pressed', 'true');
+    button.parentElement.querySelector("[name='design']").setAttribute('value', button.dataset.design);
 }
 
 function setActiveTab(button) {
