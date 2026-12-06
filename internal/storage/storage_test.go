@@ -5,6 +5,8 @@ import (
 	"context"
 	"errors"
 	"io"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -566,4 +568,79 @@ func TestNewStorage(t *testing.T) {
 			t.Errorf("expected bucket and client set, got %+v", s)
 		}
 	})
+
+	t.Run("serves files from LOCAL_STORAGE_DIR without AWS config", func(t *testing.T) {
+		storagetest.IsolateAWSConfig(t)
+		t.Setenv("AWS_BUCKET_NAME", "")
+		t.Setenv("AWS_REGION", "")
+
+		dir := t.TempDir()
+		t.Setenv("LOCAL_STORAGE_DIR", dir)
+
+		s, err := storage.NewStorage(t.Context())
+		if err != nil {
+			t.Fatalf("expected no error, got %v", err)
+		}
+
+		err = s.WriteFile(t.Context(), "articles/hello.md", []byte("hello"))
+		if err != nil {
+			t.Fatalf("expected put to succeed, got %v", err)
+		}
+
+		content, err := os.ReadFile(filepath.Join(dir, "articles", "hello.md"))
+		if err != nil || string(content) != "hello" {
+			t.Errorf("expected the object written to disk, got %q, %v", content, err)
+		}
+	})
+
+	t.Run("refuses LOCAL_STORAGE_DIR on Lambda", func(t *testing.T) {
+		storagetest.IsolateAWSConfig(t)
+		t.Setenv("LOCAL_STORAGE_DIR", t.TempDir())
+		t.Setenv("AWS_LAMBDA_FUNCTION_NAME", "timterests")
+
+		_, err := storage.NewStorage(t.Context())
+		if err == nil {
+			t.Error("expected an error on Lambda")
+		}
+	})
+
+	t.Run("rejects a missing LOCAL_STORAGE_DIR", func(t *testing.T) {
+		storagetest.IsolateAWSConfig(t)
+		t.Setenv("LOCAL_STORAGE_DIR", filepath.Join(t.TempDir(), "missing"))
+
+		_, err := storage.NewStorage(t.Context())
+		if err == nil {
+			t.Error("expected an error for a missing directory")
+		}
+	})
+}
+
+func TestLocalHandlerKeepsKeysInsideDir(t *testing.T) {
+	parent := t.TempDir()
+	dir := filepath.Join(parent, "content")
+
+	err := os.Mkdir(dir, 0750)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	err = os.WriteFile(filepath.Join(parent, "secret.txt"), []byte("secret"), 0600)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	t.Cleanup(func() { _ = root.Close() })
+
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/bucket/..%2Fsecret.txt", nil)
+	storage.LocalHandler(root).ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusNotFound || strings.Contains(rec.Body.String(), "secret") {
+		t.Errorf("expected a key outside the dir to be refused, got %d %q", rec.Code, rec.Body.String())
+	}
 }

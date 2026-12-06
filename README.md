@@ -15,7 +15,9 @@ Tools and platforms utized for this project:
 These instructions will get you a copy of the project up and running on
 your local machine for development and testing purposes. See deployment for notes on how to deploy the project on a live system.
 
-Content is read from and written to S3, including in local dev. Copy `.env.example` to `.env`, set `AWS_BUCKET_NAME` and `AWS_REGION`, and make AWS credentials available through the usual chain (an `AWS_PROFILE`, env vars or a role). Point it at a dev bucket rather than production if you don't want local edits to go live. Tests don't need AWS: they run against an in-process S3 stub.
+Content is read from and written to S3, including in local dev. Copy `.env.example` to `.env`, set `AWS_BUCKET_NAME` and `AWS_REGION`, and make AWS credentials available through the usual chain (an `AWS_PROFILE`, env vars or a role). Point it at a dev bucket rather than production if you don't want local edits to go live.
+
+To work without AWS, set `LOCAL_STORAGE_DIR` to a folder laid out like the bucket instead. A copy of `storage/testdata` is a good start; copy it rather than pointing at it, because saves write to that folder. Tests run against the same in-process S3 stub.
 
 Every URL returns one response, so CloudFront can cache public pages. Links use `hx-boost` against full-page URLs, and in-page updates such as filters and tabs have their own fragment routes (`/articles/list`, `/about/tab`). Public pages render the same whether or not you're signed in, and admin controls live under `/admin`.
 
