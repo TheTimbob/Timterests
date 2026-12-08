@@ -30,8 +30,12 @@ type Storage struct {
 	S3Client   *s3.Client
 }
 
-// NewStorage connects to the bucket named by AWS_BUCKET_NAME in AWS_REGION.
+// NewStorage serves content from LOCAL_STORAGE_DIR when set, otherwise from AWS_BUCKET_NAME in AWS_REGION.
 func NewStorage(ctx context.Context) (*Storage, error) {
+	if dir := os.Getenv("LOCAL_STORAGE_DIR"); dir != "" {
+		return newLocalStorage(ctx, dir)
+	}
+
 	bucketName := os.Getenv("AWS_BUCKET_NAME")
 	region := os.Getenv("AWS_REGION")
 

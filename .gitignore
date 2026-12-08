@@ -40,6 +40,7 @@ storage/*
 !storage/testdata
 utils/*
 memory/*
+local-content/
 
 # Keep empty directories
 !.gitkeep

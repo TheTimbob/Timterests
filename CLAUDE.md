@@ -67,9 +67,9 @@ A hidden section drops out of the nav, home cards and sitemap, and with no secti
 
 ### Storage
 
-S3 is the only backend, in local dev too. Documents are streamed from the bucket into memory, and writes and deletes go straight to the bucket, with nothing on disk. An S3 failure returns an error page; there is no fallback. Only `images/` is served publicly, at `/storage/images/...`; every other prefix (letters, prompts, documents, settings) is private.
+All content goes through the S3 client. Documents are streamed from the bucket into memory, and writes and deletes go straight to the bucket. An S3 failure returns an error page; there is no fallback. Only `images/` is served publicly, at `/storage/images/...`; every other prefix (letters, prompts, documents, settings) is private.
 
-Tests use `internal/storage/storagetest`, an S3 stub backed by a directory. `storage/testdata/` holds the shared fixtures.
+Set `LOCAL_STORAGE_DIR` to work from files instead: `NewStorage` then starts an in-process S3 stub (`internal/storage/local.go`) on a loopback port that reads and writes under that directory, so nothing else in the app changes. Tests use the same stub through `internal/storage/storagetest`. `storage/testdata/` holds the shared fixtures.
 
 ### Required Environment Variables
 
@@ -78,8 +78,9 @@ Tests use `internal/storage/storagetest`, an S3 stub backed by a directory. `sto
 | `PORT`                           | HTTP server port                                                                 |
 | `SESSION_NAME`                   | Session cookie name (public identifier, not a secret)                            |
 | `SESSION_KEY`                    | Secret signing the session cookie; min 32 chars, server refuses to start if short |
-| `AWS_BUCKET_NAME`                | S3 content bucket (required; server refuses to start without it)                 |
-| `AWS_REGION`                     | Bucket's AWS region (required)                                                   |
+| `AWS_BUCKET_NAME`                | S3 content bucket (required unless `LOCAL_STORAGE_DIR` is set)                   |
+| `AWS_REGION`                     | Bucket's AWS region (required unless `LOCAL_STORAGE_DIR` is set)                 |
+| `LOCAL_STORAGE_DIR`              | Serve and save content as files under this directory instead of S3; local only   |
 | `GOATCOUNTER_URL`                | GoatCounter subdomain (e.g. `mysite.goatcounter.com`); omit to disable analytics |
 | `SITE_URL`                       | Base URL for SEO (canonical, sitemap, OG tags) and the OAuth callback            |
 | `COGNITO_DOMAIN`                 | Cognito hosted domain; used for the logout endpoint                              |
