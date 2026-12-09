@@ -623,8 +623,18 @@ a:hover {
 .mini-card-container .card-image {
   width: 100%;
   height: auto;
-  aspect-ratio: 16 / 9;
+  aspect-ratio: 1;
   margin: 0;
+}
+
+.card-image-empty {
+  background-color: var(--bg-light);
+  border: 1px dashed var(--border);
+}
+
+.dark .card-image-empty {
+  background-color: var(--bg-dark);
+  border-color: var(--border-dark-strong);
 }
 
 .mini-card-container .card-title {
@@ -664,9 +674,9 @@ a:hover {
 
 .page-list .card-container,
 .dark .page-list .card-container {
-  display: grid;
-  grid-template-columns: 9.5rem minmax(0, 1fr) auto;
-  gap: 0.5rem 2rem;
+  display: flex;
+  align-items: flex-start;
+  gap: 1.5rem;
   margin: 0;
   padding: 1.75rem 0;
   background: none;
@@ -681,12 +691,10 @@ a:hover {
 }
 
 .page-list .card-container .card-date {
-  grid-column: 1;
-  margin: 0.3rem 0 0;
+  margin: 0 0 0.35rem;
 }
 
 .page-list .card-container .card-content {
-  grid-column: 2;
   max-width: 45rem;
 }
 
@@ -700,33 +708,16 @@ a:hover {
 }
 
 .page-list .card-container .card-image {
-  grid-column: 3;
+  flex: none;
+  width: 8.5rem;
+  height: 8.5rem;
   margin: 0;
-}
-
-.page-list .card-container.card-no-date {
-  grid-template-columns: minmax(0, 1fr) auto;
-}
-
-.page-list .card-no-date .card-content {
-  grid-column: 1;
-}
-
-.page-list .card-no-date .card-image {
-  grid-column: 2;
+  border-radius: 0.375rem;
 }
 
 @media (max-width: 767px) {
-  .page-list .card-container,
-  .dark .page-list .card-container,
-  .page-list .card-container.card-no-date {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .page-list .card-container .card-date,
-  .page-list .card-container .card-content,
   .page-list .card-container .card-image {
-    grid-column: 1;
+    display: none;
   }
 }
 
@@ -1170,10 +1161,10 @@ a:hover {
 }
 
 /* Inline filter next to a heading, so it sizes to content and keeps a gap. The
-   font size deliberately matches the other form controls. */
+   font size deliberately matches the other form controls. Sized to its longest
+   option so the box matches the browser's own option list. */
 .filter-select {
   width: auto;
-  min-width: 11rem;
   min-height: 44px;
   margin: 0;
 }
@@ -1344,9 +1335,29 @@ a:hover {
 }
 
 .link-item {
-  display: block;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 1rem;
+  padding: 0.75rem 0;
+  border-bottom: 1px solid var(--border);
   cursor: pointer;
   transition: color 0.15s;
+}
+
+.dark .link-item {
+  border-bottom-color: var(--bg-dark-accent);
+}
+
+.link-date {
+  flex-shrink: 0;
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.dark .link-date {
+  color: var(--text-muted-dark);
 }
 
 .dark .page-list .link-item {
@@ -1750,10 +1761,6 @@ a:hover {
   .nav-footer-link {
     display: inline-block;
     padding: 0.25rem 0;
-  }
-
-  .filter-select {
-    flex: 1 1 auto;
   }
 
   .about-tabs {
