@@ -1,51 +1,101 @@
 package components
 
+import "strconv"
+
+// designOrList returns the layout in use, which is the list when none is set.
+func designOrList(design string) string {
+	if design == "" {
+		return "list"
+	}
+
+	return design
+}
+
 templ FilterTags(get string, tags []string) {
-    <select
-        class="filter-select"
-        hx-get={ get }
-        hx-target="#page-list"
-        hx-trigger="change"
-        hx-include="[name='design']"
-        name="tag">
-            <option value="all">All</option>
-            for _, tag := range tags {
-                <option value={ tag }>{ tag }</option>
-            }
-    </select>
+	<label class="filter-label" for="tag-filter">Filter by tag</label>
+	<select
+		id="tag-filter"
+		class="filter-select"
+		hx-get={ get }
+		hx-target="#page-list"
+		hx-swap="outerHTML"
+		hx-trigger="change"
+		hx-include="[name='design']"
+		name="tag"
+	>
+		<option value="all">All</option>
+		for _, tag := range tags {
+			<option value={ tag }>{ tag }</option>
+		}
+	</select>
 }
 
 templ FilterDesign(get string, currentDesign string) {
-    <div class="view-options">
-        <button
-            class={ "view-btn", templ.KV("active", currentDesign == "list" || currentDesign == "") }
-            onclick="handleViewChange(this)"
-            hx-get={ get }
-            hx-target="#page-list"
-            hx-include="[name='tag']"
-            hx-vals='{"design": "list"}'
-            title="List View">
-            <i class="fa-solid fa-bars"></i>
-        </button>
-        <button
-            class={ "view-btn", templ.KV("active", currentDesign == "grid") }
-            onclick="handleViewChange(this)"
-            hx-get={ get }
-            hx-target="#page-list"
-            hx-include="[name='tag']"
-            hx-vals='{"design": "grid"}'
-            title="Grid View">
-            <i class="fa-solid fa-border-all"></i>
-        </button>
-        <button
-            class={ "view-btn", templ.KV("active", currentDesign == "links") }
-            onclick="handleViewChange(this)"
-            hx-get={ get }
-            hx-target="#page-list"
-            hx-include="[name='tag']"
-            hx-vals='{"design": "links"}'
-            title="Links View">
-            <i class="fa-solid fa-list-ul"></i>
-        </button>
-    </div>
+	<div class="view-options" role="group" aria-label="Layout">
+		<input type="hidden" name="design" value={ designOrList(currentDesign) }/>
+		<button
+			type="button"
+			class={ "view-btn", templ.KV("active", currentDesign == "list" || currentDesign == "") }
+			onclick="handleViewChange(this)"
+			hx-get={ get }
+			hx-target="#page-list"
+			hx-swap="outerHTML"
+			hx-include="[name='tag']"
+			hx-vals='{"design": "list"}'
+			data-design="list"
+			aria-label="List view"
+			aria-pressed={ strconv.FormatBool(currentDesign == "list" || currentDesign == "") }
+			title="List view"
+		>
+			@ViewIcon() {
+				<path d="M4 6h16M4 12h16M4 18h16"></path>
+			}
+		</button>
+		<button
+			type="button"
+			class={ "view-btn", templ.KV("active", currentDesign == "grid") }
+			onclick="handleViewChange(this)"
+			hx-get={ get }
+			hx-target="#page-list"
+			hx-swap="outerHTML"
+			hx-include="[name='tag']"
+			hx-vals='{"design": "grid"}'
+			data-design="grid"
+			aria-label="Grid view"
+			aria-pressed={ strconv.FormatBool(currentDesign == "grid") }
+			title="Grid view"
+		>
+			@ViewIcon() {
+				<rect x="4" y="4" width="7" height="7" rx="1"></rect>
+				<rect x="13" y="4" width="7" height="7" rx="1"></rect>
+				<rect x="4" y="13" width="7" height="7" rx="1"></rect>
+				<rect x="13" y="13" width="7" height="7" rx="1"></rect>
+			}
+		</button>
+		<button
+			type="button"
+			class={ "view-btn", templ.KV("active", currentDesign == "links") }
+			onclick="handleViewChange(this)"
+			hx-get={ get }
+			hx-target="#page-list"
+			hx-swap="outerHTML"
+			hx-include="[name='tag']"
+			hx-vals='{"design": "links"}'
+			data-design="links"
+			aria-label="Links view"
+			aria-pressed={ strconv.FormatBool(currentDesign == "links") }
+			title="Links view"
+		>
+			@ViewIcon() {
+				<path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"></path>
+			}
+		</button>
+	</div>
+}
+
+// ViewIcon wraps a layout icon's shapes in a decorative stroke SVG.
+templ ViewIcon() {
+	<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+		{ children... }
+	</svg>
 }

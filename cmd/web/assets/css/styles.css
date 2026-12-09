@@ -28,6 +28,7 @@
   /* Surfaces and text that need an explicit colour rather than an inherited one */
   --bg-surface: #ffffff;
   --on-accent: #ffffff;
+  --text-soft: #334155;
   --text-dark-soft: #cbd5e1;
   --border-dark-strong: #334155;
 
@@ -469,28 +470,14 @@ a:hover {
 }
 
 .card-subtitle {
+  margin: 0.25rem 0 0;
   font-size: 1rem;
-  font-weight: 700;
-  color: var(--text-light);
-  display: inline-block;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  margin: 0;
+  font-weight: 500;
+  color: var(--text-soft);
 }
 
 .dark .card-subtitle {
-  color: var(--text-dark);
-}
-
-.card-title-container {
-  display: block;
-}
-
-.card-title-container .card-title,
-.card-title-container .card-subtitle {
-  display: inline-block;
-  vertical-align: bottom;
+  color: var(--text-dark-soft);
 }
 
 /* Navigation */
@@ -627,7 +614,31 @@ a:hover {
 }
 
 .mini-card-container {
-  padding: 0.5rem;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0.75rem;
+}
+
+.mini-card-container .card-image {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  margin: 0;
+}
+
+.card-image-empty {
+  background-color: var(--bg-light);
+  border: 1px dashed var(--border);
+}
+
+.dark .card-image-empty {
+  background-color: var(--bg-dark);
+  border-color: var(--border-dark-strong);
+}
+
+.mini-card-container .card-title {
+  font-size: 1.05rem;
 }
 
 .card-content {
@@ -651,14 +662,71 @@ a:hover {
 }
 
 .card-date {
-  font-size: 0.75rem;
   margin: 0.25rem 0;
-  font-weight: 700;
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
   color: var(--text-muted);
 }
 
 .dark .card-date {
-  color: var(--border);
+  color: var(--text-muted-dark);
+}
+
+.page-list .card-container,
+.dark .page-list .card-container {
+  display: flex;
+  align-items: flex-start;
+  gap: 1.5rem;
+  margin: 0;
+  padding: 1.75rem 0;
+  background: none;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.dark .page-list .card-container {
+  border-bottom-color: var(--bg-dark-accent);
+}
+
+.page-list .card-container .card-date {
+  margin: 0 0 0.35rem;
+}
+
+.page-list .card-container .card-content {
+  max-width: 45rem;
+}
+
+.page-list .card-container .card-body {
+  white-space: normal;
+  font-size: 1rem;
+}
+
+.dark .page-list .card-container .card-body {
+  color: var(--text-muted-dark);
+}
+
+.page-list .card-container .card-image {
+  flex: none;
+  width: 8.5rem;
+  height: 8.5rem;
+  margin: 0;
+  border-radius: 0.375rem;
+}
+
+@media (max-width: 767px) {
+  .page-list .card-container .card-image {
+    display: none;
+  }
+}
+
+.page-list .card-container:hover .card-title {
+  color: var(--green-dark);
+}
+
+.dark .page-list .card-container:hover .card-title {
+  color: var(--green-accent);
 }
 
 .card-body {
@@ -901,9 +969,35 @@ a:hover {
 
 .header-controls {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
+  align-items: flex-end;
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+  padding-bottom: 1.5rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.dark .header-controls {
+  border-bottom-color: var(--bg-dark-accent);
+}
+
+.header-controls > div {
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  margin-bottom: 0.5rem;
+  justify-content: flex-end;
+  gap: 0.75rem;
+}
+
+.filter-label {
+  align-self: center;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+.dark .filter-label {
+  color: var(--text-muted-dark);
 }
 
 /* Forms */
@@ -1067,10 +1161,12 @@ a:hover {
 }
 
 /* Inline filter next to a heading, so it sizes to content and keeps a gap. The
-   font size deliberately matches the other form controls. */
+   font size deliberately matches the other form controls. Sized to its longest
+   option so the box matches the browser's own option list. */
 .filter-select {
   width: auto;
-  margin-left: 0.5rem;
+  min-height: 44px;
+  margin: 0;
 }
 
 .action-form {
@@ -1109,8 +1205,6 @@ a:hover {
 .view-options {
   display: inline-flex;
   gap: 0.25rem;
-  margin-left: 0.5rem;
-  vertical-align: middle;
 }
 
 .view-btn {
@@ -1119,9 +1213,9 @@ a:hover {
   color: var(--text-muted);
   cursor: pointer;
   padding: 0;
-  width: 2rem;
-  height: 2rem;
-  border-radius: 0.25rem;
+  width: 44px;
+  height: 44px;
+  border-radius: 0.5rem;
   font-size: 1rem;
   transition:
     background-color 0.15s,
@@ -1129,10 +1223,6 @@ a:hover {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-}
-
-.view-btn i {
-  margin-right: 0;
 }
 
 .view-btn:hover {
@@ -1245,9 +1335,29 @@ a:hover {
 }
 
 .link-item {
-  display: block;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 1rem;
+  padding: 0.75rem 0;
+  border-bottom: 1px solid var(--border);
   cursor: pointer;
   transition: color 0.15s;
+}
+
+.dark .link-item {
+  border-bottom-color: var(--bg-dark-accent);
+}
+
+.link-date {
+  flex-shrink: 0;
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.dark .link-date {
+  color: var(--text-muted-dark);
 }
 
 .dark .page-list .link-item {
@@ -1651,12 +1761,6 @@ a:hover {
   .nav-footer-link {
     display: inline-block;
     padding: 0.25rem 0;
-  }
-
-  .filter-select {
-    width: 100%;
-    margin-left: 0;
-    margin-top: 0.5rem;
   }
 
   .about-tabs {
