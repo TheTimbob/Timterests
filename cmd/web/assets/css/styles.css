@@ -843,21 +843,18 @@ a:hover {
 
 .home-row {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem 2rem;
-  padding: 1.25rem 0;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 1.25rem 0 0;
 }
 
 .home-row-date {
-  flex: 0 0 7.5rem;
-  padding-top: 0.2rem;
   font-family: var(--font-mono);
-  font-size: 0.85rem;
+  font-size: 0.8rem;
   color: var(--text-muted);
 }
 
 .home-row-body {
-  flex: 1 1 20rem;
   min-width: 0;
 }
 
@@ -875,39 +872,6 @@ a:hover {
 .dark .home-row-date,
 .dark .home-row-text {
   color: var(--text-muted-dark);
-}
-
-.home-project {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 1.25rem;
-  margin-top: 1rem;
-  padding: 1rem;
-  border: 1px solid var(--border);
-  border-radius: 14px;
-}
-
-.dark .home-project {
-  border-color: var(--bg-dark-accent);
-}
-
-.home-project:hover,
-.dark .home-project:hover {
-  border-color: var(--green);
-  color: inherit;
-}
-
-.home-project-image {
-  flex: 0 1 18rem;
-  min-width: 0;
-  aspect-ratio: 16 / 9;
-  object-fit: cover;
-  border-radius: 10px;
-}
-
-.home-project-body {
-  flex: 1 1 18rem;
-  min-width: 0;
 }
 
 .home-focus {

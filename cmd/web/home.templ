@@ -76,12 +76,11 @@ templ FeaturedProject(featuredProject *model.Project) {
 	<section class="home-section" aria-labelledby="project-heading">
 		@HomeSectionHeader("project-heading", "Featured project", "/projects", "All projects")
 		if featuredProject != nil {
-			<a class="home-project" href={ templ.SafeURL("/projects/" + featuredProject.Slug()) }>
-				if featuredProject.Image != "" {
-					<img class="home-project-image" src={ string(templ.SafeURL(featuredProject.Image)) } alt=""/>
-				}
-				<div class="home-project-body">
-					<h3 class="home-row-title">{ featuredProject.Title }</h3>
+			<article class="home-row">
+				<div class="home-row-body">
+					<h3 class="home-row-title">
+						<a href={ templ.SafeURL("/projects/" + featuredProject.Slug()) }>{ featuredProject.Title }</a>
+					</h3>
 					<p class="home-row-text">{ featuredProject.Preview }</p>
 					if len(featuredProject.Tags) > 0 {
 						<ul class="tag-list" aria-label="Tags">
@@ -91,7 +90,7 @@ templ FeaturedProject(featuredProject *model.Project) {
 						</ul>
 					}
 				</div>
-			</a>
+			</article>
 		} else {
 			<p class="home-row-text">Project not available.</p>
 		}
